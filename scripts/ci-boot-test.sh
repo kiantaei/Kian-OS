@@ -73,15 +73,15 @@ expect <<'EOT' || STATUS=1
         timeout { puts "SUDO_CACHE_TIMEOUT (verify will run without root pacman)" }
     }
 
-    # --- 3. desktop: wait for lightdm + XFCE (slow under TCG), then shoot ---
-    send "for i in \$(seq 1 60); do systemctl is-active lightdm >/dev/null 2>&1 && pgrep -x xfce4-session >/dev/null 2>&1 && break; sleep 10; done; echo DESKTOP_WAIT_DONE\r"
+    # --- 3. desktop: wait for sddm + Plasma (slow under TCG), then shoot ---
+    send "for i in \$(seq 1 60); do systemctl is-active sddm >/dev/null 2>&1 && pgrep -x plasmashell >/dev/null 2>&1 && break; sleep 10; done; echo DESKTOP_WAIT_DONE\r"
     expect {
         "DESKTOP_WAIT_DONE" {}
         timeout { puts "DESKTOP_WAIT_TIMEOUT (continuing; screenshots will show the truth)" }
     }
-    send "echo \"lightdm=\$(systemctl is-active lightdm) xfce=\$(pgrep -c -x xfce4-session 2>/dev/null || echo 0)\"\r"
+    send "echo \"sddm=\$(systemctl is-active sddm) plasma=\$(pgrep -c -x plasmashell 2>/dev/null || echo 0)\"\r"
     expect {
-        -re {lightdm=\S+ xfce=\S+} { puts "\n=== DESKTOP_STATE: $expect_out(0,string) ===" }
+        -re {sddm=\S+ plasma=\S+} { puts "\n=== DESKTOP_STATE: $expect_out(0,string) ===" }
         timeout { puts "DESKTOP_STATE unknown" }
     }
     sleep 5
@@ -103,7 +103,7 @@ expect <<'EOT' || STATUS=1
                 # dump honest diagnostics into the transcript before failing
                 # (NOTE: no nested double quotes inside the send string —
                 # Tcl treats "DIAG_"BEGIN"" as two strings and aborts parsing)
-                send "echo DIAG_BEGIN; journalctl -u lightdm --no-pager -n 40 2>&1 | tail -40; systemctl --no-pager status lightdm 2>&1 | head -12; loginctl list-sessions --no-pager 2>&1; ps -eo comm,args | grep -E 'xfce|lightdm|Xorg|dbus' | grep -v grep; timedatectl 2>&1 | head -8; tail -25 /tmp/kian-pacman-sy.log 2>/dev/null; ls /run/archiso/bootmnt /run/archiso/bootmnt/arch 2>&1; echo DIAG_END\r"
+                send "echo DIAG_BEGIN; journalctl -u sddm --no-pager -n 40 2>&1 | tail -40; systemctl --no-pager status sddm 2>&1 | head -12; loginctl list-sessions --no-pager 2>&1; ps -eo comm,args | grep -E 'plasma|kwin|sddm|Xorg|dbus' | grep -v grep; timedatectl 2>&1 | head -8; tail -25 /tmp/kian-pacman-sy.log 2>/dev/null; ls /run/archiso/bootmnt /run/archiso/bootmnt/arch 2>&1; echo DIAG_END\r"
                 expect {
                     "DIAG_END" {}
                     timeout {}

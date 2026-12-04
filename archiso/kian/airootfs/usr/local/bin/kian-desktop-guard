@@ -1,0 +1,16 @@
+#!/bin/bash
+# Kian OS — desktop guard, runs once from XDG autostart after login.
+#
+# The KDE panel is anchored by the shipped plasma appletsrc and does not
+# re-snap after display mode changes (the XFCE bug kian-panel-position-fix
+# used to patch is gone with XFCE). What can still go wrong: plasmashell
+# dying during startup would leave an empty screen with nothing to click —
+# restart it so the user always has a desktop.
+
+sleep "${KIAN_DESKTOP_GUARD_DELAY:-8}"
+if ! pgrep -x plasmashell >/dev/null 2>&1; then
+    nohup plasmashell >/dev/null 2>&1 &
+fi
+
+touch /tmp/kian-desktop-guard-ran
+exit 0

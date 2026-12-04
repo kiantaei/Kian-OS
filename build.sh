@@ -1,5 +1,5 @@
 #!/bin/bash
-# Kian OS 0.4.2 "Horizon" — Linux-based ISO build script.
+# Kian OS 0.5.0 "Nightscape" — Linux-based ISO build script (KDE Plasma).
 #
 # Builds a bootable ISO (BIOS + UEFI) with archiso from the profile in
 # archiso/kian. Requirements:

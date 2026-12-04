@@ -1,17 +1,15 @@
 #!/bin/bash
 # Kian OS — make the shipped desktop launchers trusted.
 #
-# WHY: xfdesktop/Thunar refuse to run a .desktop file sitting in ~/Desktop
-# until it is BOTH executable AND trusted. Without that, every icon on the
-# Kian desktop shows
+# WHY: desktop environments refuse to run a .desktop file sitting in
+# ~/Desktop until it is BOTH executable AND trusted. Without that, every
+# icon on the Kian desktop shows
 #   "Untrusted application launcher - ...in an insecure location..."
 # on first click, which makes the live desktop feel broken.
 #
-# IMPORTANT (XFCE >= 4.18, Arch ships 4.20): trust is *checksum-based*. A
-# plain `chmod +x`, and even the old `metadata::trusted` flag, are not enough:
-# XFCE stores the SHA-256 of the launcher in the GVFS key
-# `metadata::xfce-exe-checksum` and treats the file as trusted only while
-# that checksum still matches the file's contents.
+# Plasma runs a launcher as soon as it is executable, but it still honours
+# the GVFS trust metadata; the checksum below keeps the trust state valid
+# whenever the file content changes (and is what the XFCE-era homes expect).
 #
 # kian-setup already sets the executable bit when it seeds the home
 # directory. The checksum lives in per-user GVFS metadata, so it can only be
@@ -50,8 +48,7 @@ for attempt in 1 2 3 4 5; do
     sleep 2
 done
 
-# Refresh the icons so the new trust state is picked up immediately.
-xfdesktop --reload >/dev/null 2>&1 || true
+# Plasma picks up the new trust state on its own; nothing to refresh here.
 
 touch /tmp/kian-trust-desktop-ran
 exit 0

@@ -1,0 +1,7 @@
+# Kian OS window behaviour: the blur plugin stays on so translucent windows
+# (and the KianNightscape terminal) render smoothly — the KDE-native answer
+# to the "smoother desktop" polish from the XFCE era. Everything else stays
+# at Plasma's battle-tested defaults.
+
+[Plugins]
+blurEnabled=true
