@@ -1,0 +1,11 @@
+# Kian OS global Plasma look: Breeze Dark + breeze icons (native KDE theming,
+# replacing the XFCE-era Materia/Papirus GTK setup).
+
+[KDE]
+widgetStyle=breeze
+
+[General]
+ColorScheme=BreezeDark
+
+[Icons]
+Theme=breeze-dark

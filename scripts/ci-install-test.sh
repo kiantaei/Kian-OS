@@ -160,7 +160,7 @@ chk "identity: ID=kian in os-release"                         grep -q '^ID=kian'
 chk "fstab: root entry present (THE hardware bug)"            awk '$2 == "/" {found=1} END {exit !found}' "$R/etc/fstab"
 chk "fstab: entries use UUID= (genfstab -U)"                  grep -q '^UUID=' "$R/etc/fstab"
 chk "xenox browser installed and executable"                  test -x "$R/usr/bin/xenox"
-chk "Kian wallpaper installed"                                test -s "$R/usr/share/backgrounds/kian/kian-wallpaper.jpg"
+chk "Kian wallpaper installed"                                test -s "$R/usr/share/backgrounds/kian/kian-wallpaper.png"
 chk "Kian app launcher present (kian-files)"                  test -f "$R/usr/share/applications/kian-files.desktop"
 chk "at least 5 Kian launchers (not plain Arch)"              bash -c 'ls '"$R"'/usr/share/applications/kian-*.desktop 2>/dev/null | wc -l | grep -qE "^([5-9]|[0-9]{2})$"'
 chk "GRUB menu is branded Kian OS (GRUB_DISTRIBUTOR)"         grep -q '^GRUB_DISTRIBUTOR="Kian OS"' "$R/etc/default/grub"
@@ -168,7 +168,7 @@ chk "GRUB config generated and mentions Kian OS"              grep -q "Kian OS" 
 chk "Linux kernel installed (vmlinuz-linux)"                  test -s "$R/boot/vmlinuz-linux"
 chk "hostname is kian-os"                                     grep -qx kian-os "$R/etc/hostname"
 chk "user kian exists (uid 1000)"                             bash -c 'grep -q "^kian:x:1000:" "'"$R"'/etc/passwd"'
-chk "graphical login enabled (display-manager -> lightdm)"    bash -c 'readlink -f "'"$R"'/etc/systemd/system/display-manager.service" | grep -q lightdm'
+chk "graphical login enabled (display-manager -> sddm)"       bash -c 'readlink -f "'"$R"'/etc/systemd/system/display-manager.service" | grep -q sddm'
 chk "hook source /usr/share/kian/os-release installed"        test -f "$R/usr/share/kian/os-release"
 chk "os-release hook has the missing-source guard"            grep -qF "[ -f /usr/share/kian/os-release ]" "$R/etc/pacman.d/hooks/kian-os-release.hook"
 chk "sudo wheel rule installed"                               test -f "$R/etc/sudoers.d/kian-wheel"

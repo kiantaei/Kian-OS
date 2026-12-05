@@ -1,10 +1,10 @@
 # Kian OS
 
 **Kian OS** is a **Linux-based desktop operating system** (Arch Linux base),
-version **0.4.2 "Horizon" (Linux edition)**.
+version **0.5.0 "Nightscape" (KDE Plasma edition)**.
 Primary target: **VMware Workstation/Player/Fusion** (also QEMU and VirtualBox).
 
-Kian OS combines an XFCE desktop and Kian branding with the standard Linux
+Kian OS combines a KDE Plasma desktop and Kian branding with the standard Linux
 system underneath: pacman for packages, Bash for the shell, and systemd for
 services. You can try it from the live ISO, install it with the simple
 installer, or use the advanced archinstall-based option.
@@ -35,7 +35,7 @@ or [the repository layout](#repository-layout) to find project files.
 - [Troubleshooting](#installer-troubleshooting)
 - [Credits and components](#credits--components)
 - [Repository layout](#repository-layout)
-- [Limitations](#honest-limitations-042)
+- [Limitations](#honest-limitations-050)
 
 > **Migration notice (0.4.2).** Kian OS used to be a from-scratch hobby kernel
 > (Rust kernel + custom C++ desktop). Per the 0.4.2 migration it is now a real
@@ -49,9 +49,10 @@ or [the repository layout](#repository-layout) to find project files.
 - OS name: **Kian OS** (`/etc/os-release`: `ID=kian`, `ID_LIKE=arch`)
 - Kernel: **Linux** (real `linux` package) + **systemd** + GNU userland
 - Boot loaders: **GRUB** (UEFI) + syslinux/ISOLINUX (legacy BIOS)
-- Desktop: **XFCE4**, Kian-branded — the legacy dark gradient wallpaper
-  (`#1A2B4A → #3B0A45`), `#0078D4` accent, bottom panel/taskbar, searchable
-  start menu, big-clock login greeter
+- Desktop: **KDE Plasma**, Kian-branded — the **Pixel Nightscape** pixel-art
+  wallpaper (also the source of the terminal color palette), Breeze Dark
+  theme, bottom panel, Kickoff start menu (opens with the Super key), SDDM
+  login screen
 - Default user: `kian` / password: `kian` (live medium default — change after
   installing). Root login is **disabled**; privilege escalation is `sudo` only
   (kian is in `wheel`).
@@ -72,16 +73,17 @@ installer run as normal Linux applications and services.
 | **Tools** | Real **git, make, nano, htop, tree, man**. |
 | **neofetch** | `neofetch` was **removed from the Arch repositories** (upstream unmaintained). Kian OS ships **fastfetch** and keeps the familiar `neofetch` command working as a wrapper (`/usr/bin/neofetch`). |
 | **Xenox Browser** | Real browser on the **Chromium engine** with a Kian profile (own user-data dir, branded start page, default web handler). The legacy C++ Xenox UI could not render real web pages and was archived honestly — see `archive/legacy-standalone/README.md`. |
-| **Desktop** | Real XFCE4: taskbar with real window buttons (click = focus/minimize, right-click menu), Whisker start menu with search, systray, clock with calendar flyout, 2 virtual desktops. This **fixes the legacy taskbar/app-launch bugs** by moving to a battle-tested panel. |
-| **Icons** | Real **SVG icons** (custom Kian set in `/usr/share/icons/hicolor/scalable/apps/`) + **Papirus-Dark** icon theme. **No emoji icons anywhere.** |
-| **Apps** | Proper `.desktop` registration: Xenox Browser, Kian Terminal, File Manager (Thunar), Notepad (Mousepad), Calculator (galculator), Settings, Task Manager. |
+| **Desktop** | Real **KDE Plasma**: bottom panel with real window buttons (click = focus/minimize), Kickoff start menu with search and pinned Kian favorites (opens with the **Super key**), system tray, digital clock with calendar flyout, KWin compositing with blur. Smooth, battle-tested and native. |
+| **Icons** | Real **SVG icons** (custom Kian set in `/usr/share/icons/hicolor/scalable/apps/`) + the **Breeze Dark** icon theme. **No emoji icons anywhere.** |
+| **Apps** | Proper `.desktop` registration: Xenox Browser, Kian Terminal (**Konsole**, KianNightscape theme), File Manager (**Dolphin**), Notepad (Mousepad), Calculator (galculator), Settings (systemsettings), Task Manager (plasma-systemmonitor). |
+| **Terminal** | **Konsole** with the **KianNightscape** color scheme derived from the Pixel Nightscape wallpaper, JetBrains Mono Nerd Font, subtle translucency with blur, and a themed **starship** prompt (falling back to the classic Kian prompt). |
 | **Users** | Real accounts: `kian` (uid 1000, wheel/sudo) created by `kian-setup.service`; root locked; desktop never runs as root. |
 | **Filesystem** | Real hierarchy: `/`, `/home/kian` with `Desktop/ Documents/ Downloads/ Music/ Pictures/ Videos/`. |
 | **Installer** | A **welcome GUI opens automatically on the live desktop** (`kian-install-gui`, yad): one click launches the installer in a terminal window. **kian-install** (Kian's own installer, no archinstall) asks only **mirror region** + **timezone**, auto-detects the target disk, pacstraps the full desktop, sets up GRUB + the `kian` user, then applies the Kian branding. For menu control, **kianinstall** — Kian's own archinstall fork ([github.com/kiantaei/kianinstall](https://github.com/kiantaei/kianinstall), vendored at `/opt/kianinstall`) — and the GUI **auto-runs `kian-apply`** after it, so an installed system is always full Kian OS, never plain Arch. |
 
 ## Boot menu (GRUB/syslinux)
 
-- **Kian OS 0.4.2 (Horizon)** — default entry, 1 s timeout (arrow keys keep the menu open)
+- **Kian OS 0.5.0 (Nightscape)** — default entry, 1 s timeout (arrow keys keep the menu open)
 - Kian OS with hardware clock in UTC
 - UEFI Firmware Settings / Boot existing OS / Reboot / Power off
 
@@ -92,7 +94,7 @@ image is step 0 — see [Build the ISO](#build-the-iso).
 
 ### 0. What you need
 
-- `kian-os-0.4.2-x86_64.iso` (built locally or taken from a release) and its
+- `kian-os-0.5.0-x86_64.iso` (built locally or taken from a release) and its
   `.sha256` file.
 - **2 GB RAM minimum, 4 GB recommended** (Chromium + the installer).
 - **20 GB** of free disk space for the installation.
@@ -115,16 +117,16 @@ image is step 0 — see [Build the ISO](#build-the-iso).
 ```bash
 qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 \
   -drive file=kian-os.qcow2,if=virtio,format=qcow2 \
-  -cdrom kian-os-0.4.2-x86_64.iso -boot d
+  -cdrom kian-os-0.5.0-x86_64.iso -boot d
 ```
 
 **Real PC**
 
-Write the ISO to a USB stick (`sudo dd if=kian-os-0.4.2-x86_64.iso of=/dev/sdX
+Write the ISO to a USB stick (`sudo dd if=kian-os-0.5.0-x86_64.iso of=/dev/sdX
 bs=4M status=progress oflag=sync` — check `/dev/sdX` with `lsblk`), boot from it,
 and disable Secure Boot if the firmware refuses the unsigned bootloader.
 
-Pick **Kian OS 0.4.2 (Horizon)** in the GRUB (UEFI) or syslinux (BIOS) menu.
+Pick **Kian OS 0.5.0 (Nightscape)** in the GRUB (UEFI) or syslinux (BIOS) menu.
 
 ### 2. The live desktop
 
@@ -218,7 +220,7 @@ profile derived from the official `releng` profile:
 # on an Arch Linux host (or in the archlinux:base-devel container)
 sudo pacman -S archiso grub syslinux mtools dosfstools
 ./build.sh                  # or: make iso
-# result: build/out/kian-os-0.4.2-x86_64.iso (+ .sha256)
+# result: build/out/kian-os-0.5.0-x86_64.iso (+ .sha256)
 ./build.sh --check          # syntax sanity checks only
 ```
 
@@ -262,7 +264,7 @@ serial transcript are uploaded as CI artifacts.
 The 11-point checklist from the migration requirements maps to CI + manual
 steps; see [`docs/verification.md`](docs/verification.md). Quick manual pass:
 
-1. Attach `kian-os-0.4.2-x86_64.iso` to a VM (BIOS or UEFI firmware both work)
+1. Attach `kian-os-0.5.0-x86_64.iso` to a VM (BIOS or UEFI firmware both work)
    and boot it — GRUB (UEFI) or the syslinux menu (BIOS) appears.
 2. The live session auto-logs-in as `kian` into the Kian-branded XFCE desktop
    (log out to see the LightDM greeter).
@@ -313,7 +315,7 @@ in RAM. Kian OS can make the live session **really save**:
    `sudo kian-persist` — it auto-picks an empty disk (or pass one:
    `sudo kian-persist /dev/sdX`), warns loudly for 8 seconds, then creates an
    ext4 partition labelled `KIANPERSIST`.
-2. Reboot and choose **"Kian OS 0.4.2 — persistent session"** in the boot
+2. Reboot and choose **"Kian OS 0.5.0 — persistent session"** in the boot
    menu (present for both BIOS/syslinux and UEFI/GRUB; the plain entry stays
    non-persistent so the ISO always boots everywhere).
 3. In that session every file you create in `/home/kian`, every `/etc`
@@ -517,17 +519,17 @@ Kian-OS/
 │                                 # SVG icons, start page, os-release
 ├── scripts/ci-boot-test.sh       # real QEMU boot test (CI)
 ├── build.sh / Makefile           # local build entry points
-├── kian-os.vmx                   # VMware VM config (points at the 0.4.2 ISO)
+├── kian-os.vmx                   # VMware VM config (points at the 0.5.0 ISO)
 ├── docs/verification.md          # 11-point checklist + evidence mapping
 ├── ROADMAP.md                    # Linux-era roadmap
 └── archive/legacy-standalone/    # the pre-0.4.2 from-scratch kernel (frozen)
 ```
 
-## Honest limitations (0.4.2)
+## Honest limitations (0.5.0)
 
 - The **live session is volatile** (standard live-media behavior): files in
   `/home/kian` are lost on reboot unless you install Kian OS to disk.
-- **Paint was not migrated** — there is no replacement in 0.4.2 yet.
+- **Paint was not migrated** — there is no replacement in 0.5.0 yet.
 - The legacy C++ desktop (code-drawn icons, mini-python, RAM filesystem) is
   archived; only its **design and branding** live on.
 - Xenox is a Chromium profile, not a custom engine — the custom UI remains a

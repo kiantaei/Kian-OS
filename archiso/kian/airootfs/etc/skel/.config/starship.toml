@@ -1,0 +1,26 @@
+# Kian OS prompt theme (starship) — Nightscape palette.
+# Colors come from the shipped wallpaper: sky navy background, star lavender
+# text, "Kian OS" logo blue for success and logo pink for errors.
+
+add_newline = false
+format = "$directory$git_branch$git_status$cmd_duration$line_break$character"
+
+[directory]
+style = "bold #75A2FF"
+truncation_length = 3
+truncate_to_repo = true
+
+[git_branch]
+symbol = " "
+style = "#9B75E4"
+
+[git_status]
+style = "#E44BD0"
+
+[cmd_duration]
+min_time = 2000
+style = "#E4BE4B"
+
+[character]
+success_symbol = "[❯](bold #4B71E4)"
+error_symbol = "[❯](bold #E44BD0)"

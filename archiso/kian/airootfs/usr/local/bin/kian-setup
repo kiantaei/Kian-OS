@@ -11,11 +11,9 @@ if ! getent passwd kian >/dev/null; then
 fi
 
 # Groups: wheel => sudo access; the rest are standard desktop groups.
-# 'autologin' is REQUIRED by lightdm >= 1.33 for passwordless autologin
-# (see /etc/pam.d/lightdm-autologin: pam_succeed_if "user ingroup autologin");
-# the group is not created by the lightdm package, so create it here.
-groupadd -f autologin
-usermod -aG wheel,users,audio,video,storage,optical,input,autologin kian 2>/dev/null || true
+# (The lightdm 'autologin' group requirement left with lightdm — SDDM's
+# autologin needs no group membership, see /etc/sddm.conf.d/.)
+usermod -aG wheel,users,audio,video,storage,optical,input kian 2>/dev/null || true
 
 # Live medium default password (kian / kian). Change it with `passwd`
 # after installing Kian OS to disk.
@@ -46,10 +44,10 @@ for d in Desktop Documents Downloads Music Pictures Videos; do
     fi
 done
 
-# Desktop launchers must be executable, otherwise xfdesktop/Thunar refuse to
+# Desktop launchers must be executable, otherwise Plasma/Dolphin refuse to
 # run them and show "Untrusted application launcher" on first click. The
-# checksum that XFCE >= 4.18 also requires is per-user GVFS metadata and is
-# applied inside the session by /usr/local/bin/kian-trust-desktop (autostart).
+# trust checksum is per-user GVFS metadata and is applied inside the session
+# by /usr/local/bin/kian-trust-desktop (autostart).
 chmod 755 "${HOME_DIR}"/Desktop/*.desktop 2>/dev/null || true
 chown kian:kian "${HOME_DIR}"/Desktop/*.desktop 2>/dev/null || true
 

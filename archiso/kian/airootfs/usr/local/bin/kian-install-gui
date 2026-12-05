@@ -43,12 +43,11 @@ cleanup() { [ -n "$YAD_ERR" ] && rm -f "$YAD_ERR" 2>/dev/null; }
 trap cleanup EXIT
 
 # --- run inside the desktop user's session ----------------------------------
-# Prints "DISPLAY|XAUTHORITY" for the running XFCE session of $1.
+# Prints "DISPLAY|XAUTHORITY" for the running Plasma session of $1.
 session_env() {
     local user="$1" pid env_out disp xauth
-    for pid in $(pgrep -u "$user" -x xfce4-session 2>/dev/null) \
-               $(pgrep -u "$user" -x xfwm4 2>/dev/null) \
-               $(pgrep -u "$user" -x xfdesktop 2>/dev/null); do
+    for pid in $(pgrep -u "$user" -x plasmashell 2>/dev/null) \
+               $(pgrep -u "$user" -x kwin_x11 2>/dev/null); do
         [ -r "/proc/$pid/environ" ] || continue
         env_out="$(tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null)"
         disp="$(printf '%s\n' "$env_out" | sed -n 's/^DISPLAY=//p' | head -n1)"
@@ -69,7 +68,7 @@ if [ "$(id -u)" -eq 0 ] && command -v runuser >/dev/null 2>&1; then
 $(session_env "$DESKTOP_USER" || true)
 EOF
         sess_disp="${sess_disp:-${DISPLAY:-:0}}"
-        # LightDM keeps the session cookie at /run/lightdm/root/:0 (root-only).
+        # SDDM keeps the session X cookie root-only (/var/run/sddm/root/:0).
         # Copy it somewhere the desktop user can read it.
         if [ -n "$sess_xauth" ] && [ -r "$sess_xauth" ]; then
             cookie="/run/kian-install-gui.xauth"
@@ -108,9 +107,9 @@ if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
     exit 0
 fi
 
-# The kianinstall fork runs as a TUI — it needs a terminal.
-if ! command -v yad >/dev/null 2>&1 || ! command -v xfce4-terminal >/dev/null 2>&1; then
-    say "yad or xfce4-terminal missing — GUI installer unavailable (use: sudo kian-install)"
+# The kianinstall fork runs as a TUI — it needs a terminal (Konsole).
+if ! command -v yad >/dev/null 2>&1 || ! command -v konsole >/dev/null 2>&1; then
+    say "yad or konsole missing — GUI installer unavailable (use: sudo kian-install)"
     exit 0
 fi
 
@@ -129,10 +128,10 @@ fi
 # 1 = Try Kian OS / window closed (252 = closed via WM too).
 YAD_ERR="$(mktemp /tmp/kian-gui.XXXXXX 2>/dev/null || echo /tmp/kian-gui.err)"
 ret=0
-yad --title="Kian OS 0.4.0 — Welcome" \
+yad --title="Kian OS 0.5.0 — Welcome" \
     --window-icon=kian-os-logo \
     ${BANNER:+--image="${BANNER}" --image-on-top} \
-    --text="<span font='11'><b>Welcome to Kian OS 0.4.0 (Horizon)</b></span>\nA Linux-based desktop operating system on an <b>Arch Linux</b> base.\n\nTry everything live — nothing touches your disk until you install.\nWhen you are ready, install Kian OS to disk and keep <b>every Kian OS\nfile, app and setting</b>: the installer applies the full Kian identity\n(wallpaper, xenox, Kian apps, panel defaults) on top of Arch." \
+    --text="<span font='11'><b>Welcome to Kian OS 0.5.0 (Nightscape)</b></span>\nA Linux-based desktop operating system on an <b>Arch Linux</b> base.\n\nTry everything live — nothing touches your disk until you install.\nWhen you are ready, install Kian OS to disk and keep <b>every Kian OS\nfile, app and setting</b>: the installer applies the full Kian identity\n(wallpaper, xenox, Kian apps, Plasma layout) on top of Arch." \
     --justify=center \
     --button="Install Kian OS!go-up:0" \
     --button="Simple installer!applications-system:2" \
@@ -143,7 +142,7 @@ ret=$?
 case "$ret" in
     0)  # --- graphical installer: kianinstall (archinstall fork) ---------
         say "opening the kianinstall (archinstall) installer ..."
-        xfce4-terminal --title="Kian OS Installer (archinstall)" --geometry=110x32 -x bash -c '
+        konsole -p "tabtitle=Kian OS Installer (archinstall)" -e bash -c '
             sudo /usr/local/bin/kianinstall
             rc=$?
             echo
@@ -166,7 +165,7 @@ case "$ret" in
         ;;
     2)  # --- simple installer: kian-install (applies branding itself) -----
         say "opening the simple installer (kian-install) ..."
-        xfce4-terminal --title="Kian OS Installer (kian-install)" --geometry=100x30 -x bash -c '
+        konsole -p "tabtitle=Kian OS Installer (kian-install)" -e bash -c '
             sudo /usr/local/bin/kian-install
             echo
             echo "Press Enter to close this window."

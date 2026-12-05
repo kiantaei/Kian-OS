@@ -166,13 +166,11 @@ detect_candidates() {
 # archinstall "minimal" target is what turns plain Arch into Kian OS.
 KIAN_DESKTOP_PKGS=(
     xorg-server xf86-input-libinput xf86-input-vmmouse xf86-video-vesa
-    lightdm lightdm-gtk-greeter
-    exo garcon thunar thunar-volman tumbler gvfs
-    xfce4-appfinder xfce4-panel xfce4-power-manager xfce4-session
-    xfce4-settings xfce4-terminal xfconf xfdesktop xfwm4
-    xfce4-whiskermenu-plugin xfce4-taskmanager
-    xdg-user-dirs xdg-utils polkit-gnome
-    materia-gtk-theme papirus-icon-theme ttf-liberation ttf-dejavu noto-fonts
+    plasma-desktop plasma-workspace plasma-nm plasma-pa powerdevil kscreen
+    konsole dolphin breeze breeze-icons sddm sddm-kcm
+    xdg-desktop-portal-kde kdegraphics-thumbnailers plasma-systemmonitor systemsettings
+    xdg-user-dirs xdg-utils
+    ttf-liberation ttf-dejavu noto-fonts ttf-jetbrains-mono-nerd starship
     chromium mousepad galculator
     networkmanager network-manager-applet
     git python nano bash-completion htop tree man-db fastfetch
@@ -231,8 +229,8 @@ install_desktop() {   # $1 = target root
 
     # Login manager + network: a Kian OS install boots to a graphical greeter
     # (the live ISO's autologin must NOT be copied to an installed system).
-    systemctl --root "$t" enable lightdm.service NetworkManager.service >/dev/null 2>&1 \
-        && say "enabled lightdm (graphical login) and NetworkManager in the target"
+    systemctl --root "$t" enable sddm.service NetworkManager.service >/dev/null 2>&1 \
+        && say "enabled sddm (graphical login) and NetworkManager in the target"
     systemctl --root "$t" enable vmtoolsd.service >/dev/null 2>&1 || true
     return 0
 }
@@ -249,7 +247,7 @@ apply_branding() {
     # A target without a desktop (archinstall "minimal" profile) would end up
     # as branded-but-graphless Arch. Offer the real Kian desktop instead.
     local gui_installed=0
-    if [ ! -x "$t/usr/bin/xfce4-session" ] && [ "$NO_GUI" -ne 1 ]; then
+    if [ ! -x "$t/usr/bin/plasmashell" ] && [ "$NO_GUI" -ne 1 ]; then
         local reply="n"
         if [ "$ASSUME_YES" -eq 1 ]; then
             reply="y"
@@ -320,7 +318,7 @@ apply_branding() {
         && update-desktop-database -q "$t/usr/share/applications" 2>/dev/null || true
     put "$LIVE/usr/bin/xenox" "$t/usr/bin/xenox" 0755
     put "$LIVE/usr/bin/neofetch" "$t/usr/bin/neofetch" 0755
-    put "$LIVE/usr/local/bin/kian-panel-position-fix" "$t/usr/local/bin/kian-panel-position-fix" 0755
+    put "$LIVE/usr/local/bin/kian-desktop-guard" "$t/usr/local/bin/kian-desktop-guard" 0755
     put "$LIVE/usr/local/bin/kian-trust-desktop" "$t/usr/local/bin/kian-trust-desktop" 0755
     put "$LIVE/usr/local/bin/proton-exe" "$t/usr/local/bin/proton-exe" 0755
     mkdir -p "$t/etc/xdg/autostart"
@@ -330,10 +328,11 @@ apply_branding() {
     mkdir -p "$t/etc/skel"
     cp -a "$LIVE/etc/skel/." "$t/etc/skel/" || warn "copying /etc/skel failed"
     put "$LIVE/etc/X11/xorg.conf.d/20-kian-graphics.conf" "$t/etc/X11/xorg.conf.d/20-kian-graphics.conf" 0644
-    # Greeter branding only: the live ISO's lightdm.conf auto-logs-in as `kian`,
-    # which an installed system must not do, so it is deliberately not copied.
-    if [ -d "$t/etc/lightdm" ] && [ -f "$LIVE/etc/lightdm/lightdm-gtk-greeter.conf" ]; then
-        put "$LIVE/etc/lightdm/lightdm-gtk-greeter.conf" "$t/etc/lightdm/lightdm-gtk-greeter.conf" 0644
+    # SDDM theme branding only: the live ISO's kian-live-autologin.conf
+    # auto-logs-in as `kian`, which an installed system must not do, so it is
+    # deliberately not copied (kian-theme.conf has just the theme).
+    if [ -f "$LIVE/etc/sddm.conf.d/kian-theme.conf" ]; then
+        put "$LIVE/etc/sddm.conf.d/kian-theme.conf" "$t/etc/sddm.conf.d/kian-theme.conf" 0644
     fi
     # Keep the Kian identity across future `filesystem` upgrades in the target.
     put "$LIVE/etc/pacman.d/hooks/kian-os-release.hook" "$t/etc/pacman.d/hooks/kian-os-release.hook" 0644
@@ -358,17 +357,6 @@ apply_branding() {
         gid="$(awk -F: -v u="$user" '$1==u{print $4}' "$t/etc/passwd" 2>/dev/null)"
         [ -n "${uid:-}" ] || continue
         cp -a -n "$t/etc/skel/." "$home/" 2>/dev/null || true
-        # Super key -> Start menu: a home created before this binding shipped,
-        # or whose xfconf file an earlier login already wrote, keeps its old
-        # keyboard-shortcuts.xml (cp -a -n never overwrites). Merge the Super
-        # bindings into the commands/custom section, idempotently. The
-        # commands section comes first in the file, so the FIRST "custom"
-        # property is the right insertion point.
-        ks="$home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
-        if [ -f "$ks" ] && ! grep -q 'name="Super_L"' "$ks"; then
-            sed -i '0,/<property name="custom" type="empty">/s||&\n      <property name="Super_L" type="string" value="xfce4-popup-whiskermenu"/>\n      <property name="Super_R" type="string" value="xfce4-popup-whiskermenu"/>|' "$ks" \
-                || warn "could not add the Super key binding for $user"
-        fi
         chmod 755 "$home"/Desktop/*.desktop 2>/dev/null || true
         chown -R "$uid:$gid" "$home" 2>/dev/null || warn "could not chown $home to $user"
         say "seeded Kian defaults for user $user"
@@ -389,28 +377,15 @@ apply_branding() {
 
     # Things we cannot fix by copying files (only reached when the desktop
     # was declined with --no-gui, or its installation failed).
-    if [ ! -x "$t/usr/bin/xfce4-session" ]; then
+    if [ ! -x "$t/usr/bin/plasmashell" ]; then
         warn "the target still has no desktop — Kian files are installed, but there is nothing to show them yet."
-        warn "install it later (connected): sudo kian-apply $t   (or: arch-chroot $t pacman -S xorg-server lightdm lightdm-gtk-greeter xfce4 chromium)"
+        warn "install it later (connected): sudo kian-apply $t   (or: arch-chroot $t pacman -S xorg-server plasma-desktop plasma-workspace konsole dolphin sddm chromium)"
     fi
 
-    # XFCE stores the wallpaper per user; the skel config points at the Kian
-    # wallpaper, but a user created by archinstall already has an xfconf file.
-    if [ -d "$t/home" ]; then
-        for home in "$t"/home/*; do
-            f="$home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
-            [ -f "$f" ] || continue
-            if grep -q 'last-image' "$f"; then
-                # Only the image properties: image-style is an int in the same
-                # file and must not be replaced with a path.
-                sed -i '/last-image/ s|value="[^"]*"|value="/usr/share/backgrounds/kian/kian-wallpaper.jpg"|' "$f"
-                user="$(basename "$home")"
-                uid="$(awk -F: -v u="$user" '$1==u{print $3}' "$t/etc/passwd" 2>/dev/null)"
-                gid="$(awk -F: -v u="$user" '$1==u{print $4}' "$t/etc/passwd" 2>/dev/null)"
-                [ -n "${uid:-}" ] && chown "$uid:$gid" "$f" 2>/dev/null || true
-            fi
-        done
-    fi
+    # The Plasma wallpaper/panel/theme all come from the skel appletsrc and
+    # kdeglobals (seeded above); there is no per-user file to patch like the
+    # XFCE xfconf wallpaper. Users of a PREVIOUS Kian OS release keep their
+    # own choices — nothing is overwritten.
 
     say "done — Kian OS branding applied to $t"
 }

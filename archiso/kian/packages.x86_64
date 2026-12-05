@@ -41,43 +41,43 @@ xorg-xrandr
 xf86-input-libinput
 xf86-input-vmmouse
 xf86-video-vesa
-lightdm
-lightdm-gtk-greeter
-exo
-garcon
-thunar
-thunar-volman
-tumbler
-gvfs
-xfce4-appfinder
-xfce4-panel
-xfce4-power-manager
-xfce4-session
-xfce4-settings
-xfce4-terminal
-xfconf
-xfdesktop
-xfwm4
-xfce4-whiskermenu-plugin
-xfce4-taskmanager
+# ---- KDE Plasma desktop (Kian-branded via airootfs overlay) ----
+# Session: Plasma X11 (/usr/share/xsessions/plasma.desktop). VMware and QEMU
+# guest tooling (vmwgfx/modesetting + xrandr) behave best on X11, and SDDM
+# autologins straight into it (see etc/sddm.conf.d/kian-live-autologin.conf).
+plasma-desktop
+plasma-workspace
+plasma-nm
+plasma-pa
+powerdevil
+kscreen
+konsole
+dolphin
+breeze
+breeze-icons
+sddm
+sddm-kcm
+xdg-desktop-portal-kde
+kdegraphics-thumbnailers
+plasma-systemmonitor
+systemsettings
 xdg-user-dirs
 xdg-utils
-polkit-gnome
-materia-gtk-theme
 # GUI dialogs for the auto-opening installer welcome window (kian-install-gui)
 yad
-papirus-icon-theme
 # The 8 kian-* icons ship as SVG (hicolor/scalable) AND as PNG rasters
-# (48/64/128 + pixmaps). librsvg is what gdk-pixbuf needs to rasterize the
-# SVGs at runtime; hicolor-icon-theme provides the theme index. Without
-# librsvg GTK silently falls back to generic glyphs: the whisker start-menu
-# button became the default hamburger and launchers looked broken
+# (48/64/128 + pixmaps). librsvg rasterizes the SVGs at runtime; the package
+# is what keeps launchers from falling back to generic glyphs
 # (reported as "icons and the start menu disappear after install").
 librsvg
 hicolor-icon-theme
 ttf-liberation
 ttf-dejavu
 noto-fonts
+# Terminal look: Nerd Font for the Kian Konsole profile (glyphs in the
+# prompt) + the starship prompt themed in the Nightscape palette.
+ttf-jetbrains-mono-nerd
+starship
 
 # ---- Applications ----
 chromium

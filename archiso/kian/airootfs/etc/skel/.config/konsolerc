@@ -1,0 +1,5 @@
+# Kian OS terminal defaults: the Kian profile (KianNightscape colors,
+# JetBrains Mono Nerd Font) is the out-of-the-box Konsole profile.
+
+[Desktop Entry]
+DefaultProfile=Kian.profile

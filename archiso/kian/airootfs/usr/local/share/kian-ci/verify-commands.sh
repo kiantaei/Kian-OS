@@ -104,33 +104,36 @@ else
     echo "DIAG: default route: $(ip route get 1.1.1.1 2>/dev/null | head -1 || echo none)"
 fi
 
-# 7. Desktop / services (items 3,4,10)
-systemctl is-active --quiet lightdm && ok "desktop: lightdm active" || bad "desktop: lightdm not active"
+# 7. Desktop / services (items 3,4,10) — KDE Plasma edition
+systemctl is-active --quiet sddm && ok "desktop: sddm active" || bad "desktop: sddm not active"
 pgrep -x Xorg >/dev/null && ok "desktop: Xorg running" || bad "desktop: Xorg not running"
-pgrep -x xfce4-session >/dev/null && ok "desktop: XFCE session running" || bad "desktop: XFCE session not running"
+pgrep -x plasmashell >/dev/null && ok "desktop: KDE Plasma (plasmashell) running" || bad "desktop: plasmashell not running"
+pgrep -x kwin_x11 >/dev/null && ok "desktop: KWin window manager running" || bad "desktop: kwin_x11 not running"
 
 # --- desktop configuration evidence (always printed; panel debugging) ---
-echo "EVIDENCE: skel panel position line:"
-grep -m1 'name="position"' /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml || echo "  (missing in /etc/skel)"
-echo "EVIDENCE: home panel position line:"
-grep -m1 'name="position"' /home/kian/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml 2>/dev/null || echo "  (missing in /home/kian)"
-export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$(id -u)/bus}"
-echo "EVIDENCE: xfconf live position: $(xfconf-query -c xfce4-panel -p /panels/panel-1/position 2>&1 | tail -1)"
-echo "EVIDENCE: processes: $(ps -e -o comm= | grep -E 'xfce4-panel|xfwm4|xfdesktop|xfce4-session' | sort | tr '\n' ' ')"
-grep -q 'p=12' /home/kian/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml 2>/dev/null \
-    && ok "panel: home config has bottom position (p=12)" || bad "panel: home config missing p=12"
+echo "EVIDENCE: skel panel AppletOrder line:"
+grep -m1 'AppletOrder' /etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc || echo "  (missing in /etc/skel)"
+echo "EVIDENCE: home panel AppletOrder line:"
+grep -m1 'AppletOrder' /home/kian/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null || echo "  (missing in /home/kian)"
+echo "EVIDENCE: home wallpaper key:"
+grep -m1 'Image=' /home/kian/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null || echo "  (missing)"
+echo "EVIDENCE: processes: $(ps -e -o comm= | grep -E 'plasmashell|kwin|sddm|Xorg' | sort | tr '\n' ' ')"
+grep -q 'AppletOrder' /home/kian/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null \
+    && ok "panel: home appletsrc has the Kian panel (AppletOrder)" || bad "panel: home appletsrc missing the Kian panel"
 
-# --- decisive panel evidence: full channel dump + direct live re-dock ---
-echo "EVIDENCE: full xfconf xfce4-panel channel:"
-xfconf-query -c xfce4-panel -lv 2>&1 | head -40
-echo "EVIDENCE: autostart fix marker: $(ls -la /tmp/kian-panel-fix-ran 2>/dev/null || echo NOT_RUN)"
-echo "EVIDENCE: applying position fix directly..."
-KIAN_PANEL_FIX_DELAY=0 /usr/local/bin/kian-panel-position-fix && echo "EVIDENCE: fix script exit 0"
-P1="$(xfconf-query -c xfce4-panel -p /panels/panel-1/position 2>&1 | tail -1)"
-sleep 5
-P2="$(xfconf-query -c xfce4-panel -p /panels/panel-1/position 2>&1 | tail -1)"
-echo "EVIDENCE: position right after fix: $P1 ; after 5s: $P2"
-[[ "$P2" == "p=12"* ]] && ok "panel: live position docked bottom (p=12)" || bad "panel: live position is '$P2' (expected p=12...)"
+# --- decisive panel evidence: live guard rerun (restarts plasmashell if dead) ---
+echo "EVIDENCE: autostart guard marker: $(ls -la /tmp/kian-desktop-guard-ran 2>/dev/null || echo NOT_RUN)"
+echo "EVIDENCE: applying desktop guard directly..."
+KIAN_DESKTOP_GUARD_DELAY=0 /usr/local/bin/kian-desktop-guard && echo "EVIDENCE: guard exit 0"
+sleep 3
+pgrep -x plasmashell >/dev/null \
+    && ok "panel: plasmashell alive after the desktop guard" || bad "panel: plasmashell dead"
+test -s /usr/share/backgrounds/kian/kian-wallpaper.png \
+    && ok "wallpaper: Pixel Nightscape installed (/usr/share/backgrounds/kian)" \
+    || bad "wallpaper: kian-wallpaper.png missing"
+grep -q 'kian-wallpaper.png' /home/kian/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null \
+    && ok "wallpaper: home Plasma config points at the Kian wallpaper" \
+    || bad "wallpaper: home appletsrc does not reference the Kian wallpaper"
 
 # 8. kianinstall — Kian's own archinstall fork, vendored into the ISO
 if [ -x /usr/local/bin/kianinstall ]; then
@@ -246,15 +249,14 @@ grep -qF '{found=1} END {exit !found}' /usr/local/bin/kian-install \
 grep -qF 'cp /usr/share/kian/os-release "$MOUNT/usr/share/kian/os-release"' /usr/local/bin/kian-install \
     && ok "installer: os-release hook source is pre-seeded (hook runs quietly in pacstrap)" \
     || bad "installer: hook pre-seed missing (pacstrap prints 'cannot stat' again)"
-grep -q '^PRETTY_NAME="Kian OS 0.4.2' /usr/share/kian/os-release \
-    && ok "installer: bundled hook source matches the 0.4.2 identity" \
+grep -q '^PRETTY_NAME="Kian OS 0.5.0' /usr/share/kian/os-release \
+    && ok "installer: bundled hook source matches the 0.5.0 identity" \
     || bad "installer: /usr/share/kian/os-release version out of sync with the release"
 
-# 8f. Launcher/menu icons — the skel names 8 kian-* icons (whisker
-#     button-icon=kian-os-logo, Desktop Icon=kian-files/terminal/xenox).
-#     They ship as SVG (scalable) AND PNG rasters; GTK needs librsvg to
-#     rasterize SVGs. When neither path resolves, XFCE falls back to generic
-#     glyphs — the start-menu button becomes the default hamburger and
+# 8f. Launcher/menu icons — the skel names 8 kian-* icons (Kickoff/panel,
+#     Desktop icons: kian-files/terminal/xenox). They ship as SVG (scalable)
+#     AND PNG rasters; the rasterizer matters when a toolkit falls back to
+#     generic glyphs — the start-menu button becomes a hamburger and
 #     launchers look broken (user report: "icons and the start menu
 #     disappear after install").
 ICON_NAMES="kian-os-logo kian-files kian-terminal kian-xenox kian-calculator kian-notepad kian-settings kian-taskmgr"
@@ -267,10 +269,13 @@ for n in ${ICON_NAMES}; do
         ICON_MISSING=1
     fi
 done
-# Arch names the gdk-pixbuf loader libpixbufloader_svg.so — a 'librsvg*'
-# glob matched nothing and produced a false FAIL on the 0.4.2 boot test.
-find /usr/lib/gdk-pixbuf-2.0 \( -iname 'librsvg*' -o -iname 'libpixbufloader_svg*' \) 2>/dev/null | grep -q . \
-    && ok "icons: librsvg present — the scalable kian-* SVGs can rasterize" \
+# Arch ships the SVG rasterizer inside the librsvg package; the gdk-pixbuf
+# loader FILE name has churned across releases (librsvg.so /
+# libpixbufloader_svg.so) and a filename glob false-FAILED the 0.4.2 boot
+# test (PASS=73 FAIL=1 with librsvg actually installed). The package
+# database is the authoritative source here.
+pacman -Q librsvg >/dev/null 2>&1 \
+    && ok "icons: librsvg installed — the scalable kian-* SVGs can rasterize" \
     || { bad "icons: librsvg missing — SVG icons silently fall back to generic glyphs"; ICON_MISSING=1; }
 [ -f /usr/share/icons/hicolor/index.theme ] \
     && ok "icons: hicolor-icon-theme present (theme index)" \
@@ -280,26 +285,41 @@ grep -qF 'cp -a /etc/skel/. "$MOUNT/etc/skel/"' /usr/local/bin/kian-install \
     || bad "installer: skel not pre-copied — installed system boots with a stock panel"
 [ "${ICON_MISSING}" -eq 0 ] && ok "icons: every referenced kian-* icon resolves" || true
 
-# 8g. Super key -> Start menu (whisker) binding. The binding lives in the
-#     skel (both Windows keys) and kian-apply merges it into EXISTING homes
-#     whose xfconf file an earlier login already wrote (no-clobber copy
-#     never overwrites those).
-SKS="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
-grep -q 'name="Super_L"' "$SKS" \
-    && ok "shortcuts: skel binds the LEFT Super key to the Start menu" \
-    || bad "shortcuts: Super_L binding missing from the skel"
-grep -q 'name="Super_R"' "$SKS" \
-    && ok "shortcuts: skel binds the RIGHT Super key to the Start menu" \
-    || bad "shortcuts: Super_R binding missing from the skel"
-grep -q 'xfce4-popup-whiskermenu' "$SKS" \
-    && ok "shortcuts: binding points at xfce4-popup-whiskermenu" \
-    || bad "shortcuts: binding does not call xfce4-popup-whiskermenu"
-command -v xfce4-popup-whiskermenu >/dev/null 2>&1 \
-    && ok "shortcuts: xfce4-popup-whiskermenu is installed" \
-    || bad "shortcuts: xfce4-popup-whiskermenu missing — the Super key binding cannot fire"
-grep -q 'Super_L' /usr/local/bin/kian-apply \
-    && ok "shortcuts: kian-apply merges the Super bindings into existing homes" \
-    || bad "shortcuts: kian-apply cannot fix existing homes (binding only lands on fresh installs)"
+# 8g. Start menu + terminal theme (KDE Plasma edition). The Super/Meta key
+#     opens the Kickoff application launcher NATIVELY in Plasma — no per-user
+#     shortcut file needed (that was the XFCE whiskermenu mechanism). The
+#     terminal ships a Kian Konsole profile + KianNightscape colorscheme
+#     derived from the shipped Pixel Nightscape wallpaper.
+grep -q 'plugin=org.kde.plasma.kickoff' /etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc \
+    && ok "shortcuts: skel panel ships the Kickoff start menu (Meta opens it natively)" \
+    || bad "shortcuts: Kickoff missing from the skel panel"
+command -v krunner >/dev/null 2>&1 \
+    && ok "shortcuts: plasma-workspace installed (Meta/KRunner shortcuts live)" \
+    || bad "shortcuts: plasma-workspace missing — Meta would do nothing"
+test -f /etc/skel/.config/konsolerc \
+    && ok "terminal: konsolerc shipped" \
+    || bad "terminal: konsolerc missing — Konsole uses the default profile"
+grep -q 'DefaultProfile=Kian.profile' /etc/skel/.config/konsolerc \
+    && ok "terminal: Konsole default profile is the Kian theme" \
+    || bad "terminal: konsolerc does not select the Kian profile"
+test -f /etc/skel/.local/share/konsole/Kian.profile \
+    && ok "terminal: Kian Konsole profile shipped (JetBrains Mono Nerd Font)" \
+    || bad "terminal: Kian Konsole profile missing"
+test -f /etc/skel/.local/share/konsole/KianNightscape.colorscheme \
+    && ok "terminal: KianNightscape colorscheme shipped (derived from the wallpaper)" \
+    || bad "terminal: KianNightscape colorscheme missing"
+grep -q 'ColorScheme=KianNightscape' /etc/skel/.local/share/konsole/Kian.profile \
+    && ok "terminal: Kian profile binds the KianNightscape colorscheme" \
+    || bad "terminal: Kian profile does not reference the colorscheme"
+pacman -Q ttf-jetbrains-mono-nerd >/dev/null 2>&1 \
+    && ok "terminal: JetBrainsMono Nerd Font installed" \
+    || bad "terminal: JetBrainsMono Nerd Font missing — Konsole falls back to the default font"
+command -v starship >/dev/null 2>&1 \
+    && ok "terminal: starship prompt installed (themed in starship.toml)" \
+    || bad "terminal: starship missing — .bashrc falls back to the plain prompt"
+test -f /etc/skel/.config/starship.toml \
+    && ok "terminal: Nightscape starship theme shipped" \
+    || bad "terminal: starship.toml missing — prompt uses stock colors"
 
 PERSIST_SHIPPED=0
 # The boot config lives on the ISO filesystem. /run/archiso/bootmnt is only

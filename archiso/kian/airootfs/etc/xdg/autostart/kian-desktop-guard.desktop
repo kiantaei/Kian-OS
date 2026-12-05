@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Kian OS desktop guard
+Comment=Make sure the Plasma desktop is alive after login (restarts plasmashell if it died)
+Exec=/usr/local/bin/kian-desktop-guard
+Terminal=false
+NoDisplay=true
