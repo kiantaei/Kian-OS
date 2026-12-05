@@ -12,6 +12,10 @@ iso_publisher="Kian OS <https://github.com/kiantaei/Kian-OS>"
 iso_application="Kian OS Live/Desktop Medium (Linux-based)"
 iso_version="0.5.1"
 install_dir="kian"
+# Build modes mkarchiso must run. Keep this declared (the official releng
+# profile declares it too): an unset buildmodes list makes some mkarchiso
+# versions validate the profile and exit 0 without building anything.
+buildmodes=('iso')
 bootmodes=('bios.syslinux' 'uefi.grub')
 pacman_conf="pacman.conf"
 airootfs_image_type="squashfs"
