@@ -473,7 +473,7 @@ CHROOT
 then
     die "system configuration failed — see $LOG"
 fi
-say "system configured: user kian (password kian), GRUB, NetworkManager + LightDM enabled"
+say "system configured: user kian (password kian), GRUB, NetworkManager + SDDM enabled"
 
 # ---------------------------------------------------------------------------
 # Kian OS identity: wallpaper, xenox, launchers, panel defaults
@@ -493,7 +493,7 @@ cat <<EOF
 ===================================================================
 
   * user: kian   password: kian   (change it after first login: passwd)
-  * boots straight into the Kian OS desktop (LightDM + XFCE)
+  * boots straight into the Kian OS desktop (SDDM + Plasma)
   * in your VM: power off, DETACH the ISO from the CD drive, then boot
 
   Reboot now with:  sudo reboot

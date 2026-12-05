@@ -64,6 +64,7 @@ expect <<'EOT' || STATUS=1
     send "kian\r"
     set timeout 1500
     expect {
+        -re {;type=shell;} {}
         -re {kian@kian-os} {}
         timeout { puts "INSTALL_FAIL: no shell session"; exit 13 }
     }

@@ -249,8 +249,8 @@ grep -qF '{found=1} END {exit !found}' /usr/local/bin/kian-install \
 grep -qF 'cp /usr/share/kian/os-release "$MOUNT/usr/share/kian/os-release"' /usr/local/bin/kian-install \
     && ok "installer: os-release hook source is pre-seeded (hook runs quietly in pacstrap)" \
     || bad "installer: hook pre-seed missing (pacstrap prints 'cannot stat' again)"
-grep -q '^PRETTY_NAME="Kian OS 0.5.0' /usr/share/kian/os-release \
-    && ok "installer: bundled hook source matches the 0.5.0 identity" \
+grep -q '^PRETTY_NAME="Kian OS 0.5.1' /usr/share/kian/os-release \
+    && ok "installer: bundled hook source matches the 0.5.1 identity" \
     || bad "installer: /usr/share/kian/os-release version out of sync with the release"
 
 # 8f. Launcher/menu icons — the skel names 8 kian-* icons (Kickoff/panel,

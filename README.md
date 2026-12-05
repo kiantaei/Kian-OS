@@ -1,7 +1,7 @@
 # Kian OS
 
 **Kian OS** is a **Linux-based desktop operating system** (Arch Linux base),
-version **0.5.0 "Nightscape" (KDE Plasma edition)**.
+version **0.5.1 "Nightscape" (KDE Plasma edition)**.
 Primary target: **VMware Workstation/Player/Fusion** (also QEMU and VirtualBox).
 
 Kian OS combines a KDE Plasma desktop and Kian branding with the standard Linux
@@ -83,7 +83,7 @@ installer run as normal Linux applications and services.
 
 ## Boot menu (GRUB/syslinux)
 
-- **Kian OS 0.5.0 (Nightscape)** — default entry, 1 s timeout (arrow keys keep the menu open)
+- **Kian OS 0.5.1 (Nightscape)** — default entry, 1 s timeout (arrow keys keep the menu open)
 - Kian OS with hardware clock in UTC
 - UEFI Firmware Settings / Boot existing OS / Reboot / Power off
 
@@ -94,7 +94,7 @@ image is step 0 — see [Build the ISO](#build-the-iso).
 
 ### 0. What you need
 
-- `kian-os-0.5.0-x86_64.iso` (built locally or taken from a release) and its
+- `kian-os-0.5.1-x86_64.iso` (built locally or taken from a release) and its
   `.sha256` file.
 - **2 GB RAM minimum, 4 GB recommended** (Chromium + the installer).
 - **20 GB** of free disk space for the installation.
@@ -117,16 +117,16 @@ image is step 0 — see [Build the ISO](#build-the-iso).
 ```bash
 qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 \
   -drive file=kian-os.qcow2,if=virtio,format=qcow2 \
-  -cdrom kian-os-0.5.0-x86_64.iso -boot d
+  -cdrom kian-os-0.5.1-x86_64.iso -boot d
 ```
 
 **Real PC**
 
-Write the ISO to a USB stick (`sudo dd if=kian-os-0.5.0-x86_64.iso of=/dev/sdX
+Write the ISO to a USB stick (`sudo dd if=kian-os-0.5.1-x86_64.iso of=/dev/sdX
 bs=4M status=progress oflag=sync` — check `/dev/sdX` with `lsblk`), boot from it,
 and disable Secure Boot if the firmware refuses the unsigned bootloader.
 
-Pick **Kian OS 0.5.0 (Nightscape)** in the GRUB (UEFI) or syslinux (BIOS) menu.
+Pick **Kian OS 0.5.1 (Nightscape)** in the GRUB (UEFI) or syslinux (BIOS) menu.
 
 ### 2. The live desktop
 
@@ -220,7 +220,7 @@ profile derived from the official `releng` profile:
 # on an Arch Linux host (or in the archlinux:base-devel container)
 sudo pacman -S archiso grub syslinux mtools dosfstools
 ./build.sh                  # or: make iso
-# result: build/out/kian-os-0.5.0-x86_64.iso (+ .sha256)
+# result: build/out/kian-os-0.5.1-x86_64.iso (+ .sha256)
 ./build.sh --check          # syntax sanity checks only
 ```
 
@@ -264,7 +264,7 @@ serial transcript are uploaded as CI artifacts.
 The 11-point checklist from the migration requirements maps to CI + manual
 steps; see [`docs/verification.md`](docs/verification.md). Quick manual pass:
 
-1. Attach `kian-os-0.5.0-x86_64.iso` to a VM (BIOS or UEFI firmware both work)
+1. Attach `kian-os-0.5.1-x86_64.iso` to a VM (BIOS or UEFI firmware both work)
    and boot it — GRUB (UEFI) or the syslinux menu (BIOS) appears.
 2. The live session auto-logs-in as `kian` into the Kian-branded XFCE desktop
    (log out to see the LightDM greeter).
@@ -315,7 +315,7 @@ in RAM. Kian OS can make the live session **really save**:
    `sudo kian-persist` — it auto-picks an empty disk (or pass one:
    `sudo kian-persist /dev/sdX`), warns loudly for 8 seconds, then creates an
    ext4 partition labelled `KIANPERSIST`.
-2. Reboot and choose **"Kian OS 0.5.0 — persistent session"** in the boot
+2. Reboot and choose **"Kian OS 0.5.1 — persistent session"** in the boot
    menu (present for both BIOS/syslinux and UEFI/GRUB; the plain entry stays
    non-persistent so the ISO always boots everywhere).
 3. In that session every file you create in `/home/kian`, every `/etc`
@@ -519,17 +519,17 @@ Kian-OS/
 │                                 # SVG icons, start page, os-release
 ├── scripts/ci-boot-test.sh       # real QEMU boot test (CI)
 ├── build.sh / Makefile           # local build entry points
-├── kian-os.vmx                   # VMware VM config (points at the 0.5.0 ISO)
+├── kian-os.vmx                   # VMware VM config (points at the 0.5.1 ISO)
 ├── docs/verification.md          # 11-point checklist + evidence mapping
 ├── ROADMAP.md                    # Linux-era roadmap
 └── archive/legacy-standalone/    # the pre-0.4.2 from-scratch kernel (frozen)
 ```
 
-## Honest limitations (0.5.0)
+## Honest limitations (0.5.1)
 
 - The **live session is volatile** (standard live-media behavior): files in
   `/home/kian` are lost on reboot unless you install Kian OS to disk.
-- **Paint was not migrated** — there is no replacement in 0.5.0 yet.
+- **Paint was not migrated** — there is no replacement in 0.5.1 yet.
 - The legacy C++ desktop (code-drawn icons, mini-python, RAM filesystem) is
   archived; only its **design and branding** live on.
 - Xenox is a Chromium profile, not a custom engine — the custom UI remains a

@@ -19,7 +19,7 @@
 # warning runs before anything is erased — Ctrl+C aborts.
 #
 # After creating the partition: REBOOT and choose
-#   "Kian OS 0.5.0 — persistent session"
+#   "Kian OS 0.5.1 — persistent session"
 # in the boot menu. The plain entry stays non-persistent on purpose (so the
 # ISO always boots everywhere, even on machines without a persist partition).
 
@@ -54,7 +54,7 @@ done
 # --- already have a persistence store? --------------------------------------
 if [ -e "/dev/disk/by-label/${LABEL}" ]; then
     say "a persistence store already exists: $(readlink -f /dev/disk/by-label/${LABEL})"
-    say "reboot and choose 'Kian OS 0.5.0 — persistent session' in the boot menu."
+    say "reboot and choose 'Kian OS 0.5.1 — persistent session' in the boot menu."
     exit 0
 fi
 
@@ -134,7 +134,7 @@ say "persistence store created: $PART (label ${LABEL})"
 cat <<EOF
 
   From the NEXT boot on:
-    1. reboot (sudo reboot) and pick 'Kian OS 0.5.0 — persistent session'
+    1. reboot (sudo reboot) and pick 'Kian OS 0.5.1 — persistent session'
        in the boot menu,
     2. everything you do in that session is REALLY saved on $PART —
        /home/kian files, /etc changes, pacman installs — and comes back

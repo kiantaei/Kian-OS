@@ -11,8 +11,7 @@ if ! getent passwd kian >/dev/null; then
 fi
 
 # Groups: wheel => sudo access; the rest are standard desktop groups.
-# (The lightdm 'autologin' group requirement left with lightdm — SDDM's
-# autologin needs no group membership, see /etc/sddm.conf.d/.)
+# (SDDM's autologin needs no group membership, see /etc/sddm.conf.d/.)
 usermod -aG wheel,users,audio,video,storage,optical,input kian 2>/dev/null || true
 
 # Live medium default password (kian / kian). Change it with `passwd`
