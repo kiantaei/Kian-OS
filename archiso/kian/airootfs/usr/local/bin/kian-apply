@@ -348,8 +348,11 @@ apply_branding() {
     fi
 
     # Existing users: add whatever Kian defaults they are missing (never
-    # overwrite their own files) and make the launchers executable.
-    local home user uid gid f
+    # overwrite their own files) and make the launchers executable. A home
+    # from a previous release with a broken or absent Plasma layout gets the
+    # Kian panel and wallpaper seeded (with a backup) — otherwise Plasma
+    # would come up with NO taskbar and/or the old wallpaper.
+    local home user uid gid f appletsrc img
     for home in "$t"/home/*; do
         [ -d "$home" ] || continue
         user="$(basename "$home")"
@@ -357,6 +360,19 @@ apply_branding() {
         gid="$(awk -F: -v u="$user" '$1==u{print $4}' "$t/etc/passwd" 2>/dev/null)"
         [ -n "${uid:-}" ] || continue
         cp -a -n "$t/etc/skel/." "$home/" 2>/dev/null || true
+        appletsrc="$home/.config/plasma-org.kde.plasma.desktop-appletsrc"
+        if [ -f "$appletsrc" ] && ! grep -q 'org.kde.plasma.private.panel' "$appletsrc"; then
+            cp -a "$appletsrc" "$appletsrc.kian-backup-$(date +%Y%m%d-%H%M%S)" 2>/dev/null || true
+            cp -f "$t/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc" "$appletsrc" \
+                && say "seeded the Kian Plasma panel layout for user $user (previous layout backed up)"
+        fi
+        if [ -f "$appletsrc" ]; then
+            img="$(sed -n 's|^Image=file://||p' "$appletsrc" | head -1)"
+            if [ -n "$img" ] && [ ! -e "$t/$img" ]; then
+                sed -i 's|^Image=file:///.*|Image=file:///usr/share/backgrounds/kian/kian-wallpaper.png|' "$appletsrc" \
+                    && say "re-pointed user $user's wallpaper (old file gone) to the Kian wallpaper"
+            fi
+        fi
         chmod 755 "$home"/Desktop/*.desktop 2>/dev/null || true
         chown -R "$uid:$gid" "$home" 2>/dev/null || warn "could not chown $home to $user"
         say "seeded Kian defaults for user $user"
@@ -384,8 +400,9 @@ apply_branding() {
 
     # The Plasma wallpaper/panel/theme all come from the skel appletsrc and
     # kdeglobals (seeded above); there is no per-user file to patch like the
-    # XFCE xfconf wallpaper. Users of a PREVIOUS Kian OS release keep their
-    # own choices — nothing is overwritten.
+    # XFCE xfconf wallpaper. Homes that already have a WORKING Plasma layout
+    # keep their own choices — only broken or absent layouts are re-seeded
+    # (see the existing-users loop above).
 
     say "done — Kian OS branding applied to $t"
 }
