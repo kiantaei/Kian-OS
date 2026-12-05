@@ -132,7 +132,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: kian-os-0.5.0-build
+          name: kian-os-0.5.1-build
           path: |
             build/out/*.iso
             build/out/*.sha256
@@ -196,12 +196,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: "Kian OS 0.5.0 rolling build"
+          name: "Kian OS 0.5.1 rolling build"
           prerelease: true
           overwrite_files: true
           fail_on_unmatched_files: true
           body: |
-            Automated rolling build of Kian OS 0.5.0 "Nightscape" (KDE Plasma edition).
+            Automated rolling build of Kian OS 0.5.1 "Nightscape" (KDE Plasma edition).
 
             - commit: ${{ github.sha }}
             - built with archiso in an archlinux:base-devel container

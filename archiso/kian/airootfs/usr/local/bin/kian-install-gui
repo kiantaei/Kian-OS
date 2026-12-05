@@ -128,10 +128,10 @@ fi
 # 1 = Try Kian OS / window closed (252 = closed via WM too).
 YAD_ERR="$(mktemp /tmp/kian-gui.XXXXXX 2>/dev/null || echo /tmp/kian-gui.err)"
 ret=0
-yad --title="Kian OS 0.5.0 — Welcome" \
+yad --title="Kian OS 0.5.1 — Welcome" \
     --window-icon=kian-os-logo \
     ${BANNER:+--image="${BANNER}" --image-on-top} \
-    --text="<span font='11'><b>Welcome to Kian OS 0.5.0 (Nightscape)</b></span>\nA Linux-based desktop operating system on an <b>Arch Linux</b> base.\n\nTry everything live — nothing touches your disk until you install.\nWhen you are ready, install Kian OS to disk and keep <b>every Kian OS\nfile, app and setting</b>: the installer applies the full Kian identity\n(wallpaper, xenox, Kian apps, Plasma layout) on top of Arch." \
+    --text="<span font='11'><b>Welcome to Kian OS 0.5.1 (Nightscape)</b></span>\nA Linux-based desktop operating system on an <b>Arch Linux</b> base.\n\nTry everything live — nothing touches your disk until you install.\nWhen you are ready, install Kian OS to disk and keep <b>every Kian OS\nfile, app and setting</b>: the installer applies the full Kian identity\n(wallpaper, xenox, Kian apps, Plasma layout) on top of Arch." \
     --justify=center \
     --button="Install Kian OS!go-up:0" \
     --button="Simple installer!applications-system:2" \
