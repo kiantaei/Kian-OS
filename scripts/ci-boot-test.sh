@@ -50,11 +50,15 @@ expect <<'EOT' || STATUS=1
         timeout { puts "LOGIN_FAIL: no password prompt"; exit 12 }
     }
     send "kian\r"
-    # Match either the session-start marker or the (color-escaped) prompt;
-    # "kian@kian-os" appears in both. Under TCG the first session setup can
-    # stall while X/XFCE autostart saturates the CPU, so allow plenty of time.
+    # Match the shell-integration marker the 0.5.x starship prompt emits right
+    # after login ("]3008;start=...;type=shell;..."). The old plain-bash PS1
+    # marker "kian@kian-os" no longer appears with starship, and waiting for
+    # it timed out for 1500 s while the shell was alive the whole time
+    # (CI run 47532410432). Under TCG the first session setup can stall while
+    # X/Plasma autostart saturates the CPU, so allow plenty of time.
     set timeout 1500
     expect {
+        -re {;type=shell;} { puts "\n=== LOGIN_OK: bash session as kian (shell-integration marker) ===" }
         -re {kian@kian-os} { puts "\n=== LOGIN_OK: bash session as kian ===" }
         timeout { puts "LOGIN_FAIL: no shell session within timeout"; exit 13 }
     }
@@ -81,8 +85,15 @@ expect <<'EOT' || STATUS=1
     }
     send "echo \"sddm=\$(systemctl is-active sddm) plasma=\$(pgrep -c -x plasmashell 2>/dev/null || echo 0)\"\r"
     expect {
-        -re {sddm=\S+ plasma=\S+} { puts "\n=== DESKTOP_STATE: $expect_out(0,string) ===" }
-        timeout { puts "DESKTOP_STATE unknown" }
+        -re {sddm=\S+ plasma=\S+} {
+            puts "\n=== DESKTOP_STATE: $expect_out(0,string) ==="
+            if {![string match "*sddm=active*" $expect_out(0,string)]} {
+                puts "\n=== DESKTOP_FAIL: sddm is not active — the display manager must load at boot ==="
+                exit 17
+            }
+            puts "\n=== DESKTOP_OK: sddm active — the graphical session loads at boot ==="
+        }
+        timeout { puts "\n=== DESKTOP_FAIL: DESKTOP_STATE unknown ==="; exit 17 }
     }
     sleep 5
     # HMP screendump writes PPM (the 'png' format arg is not portable across
