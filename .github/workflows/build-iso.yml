@@ -35,10 +35,11 @@ jobs:
       - name: Install build dependencies
         run: |
           pacman -Syu --noconfirm archiso grub syslinux mtools dosfstools \
-            qemu-desktop expect socat netpbm git
+            qemu-desktop expect socat netpbm git python python-yaml
 
       - name: Profile sanity checks
         run: |
+          bash scripts/qa-selftest.sh
           bash -n archiso/kian/profiledef.sh
           bash -n build.sh
           bash -n scripts/ci-boot-test.sh
