@@ -252,7 +252,7 @@ apply_branding() {
         if [ "$ASSUME_YES" -eq 1 ]; then
             reply="y"
         else
-            printf 'This target has no desktop. Install the Kian OS desktop (Xfce + Chromium, ~1 GB from the repos)? [Y/n] '
+            printf 'This target has no desktop. Install the Kian OS desktop (KDE Plasma + Chromium, ~1.5 GB from the repos)? [Y/n] '
             read -r reply
             case "$reply" in n|N|no|NO) reply="n" ;; *) reply="y" ;; esac
         fi
@@ -396,6 +396,18 @@ apply_branding() {
     if [ ! -x "$t/usr/bin/plasmashell" ]; then
         warn "the target still has no desktop — Kian files are installed, but there is nothing to show them yet."
         warn "install it later (connected): sudo kian-apply $t   (or: arch-chroot $t pacman -S xorg-server plasma-desktop plasma-workspace konsole dolphin sddm chromium)"
+    fi
+
+    # SDDM greeter on the installed system: point Plasma's breeze theme at
+    # the Kian wallpaper (package-owned file — patch it, do not overwrite;
+    # the same patch runs at ISO build time via customize_airootfs.sh).
+    if [ -f "$t/usr/share/sddm/themes/breeze/theme.conf" ] && [ -f "$t/usr/share/backgrounds/kian/kian-wallpaper.png" ]; then
+        if grep -q '^background=' "$t/usr/share/sddm/themes/breeze/theme.conf"; then
+            sed -i 's|^background=.*|background=/usr/share/backgrounds/kian/kian-wallpaper.png|' "$t/usr/share/sddm/themes/breeze/theme.conf" 2>/dev/null || true
+        else
+            printf '\nbackground=/usr/share/backgrounds/kian/kian-wallpaper.png\n' >>"$t/usr/share/sddm/themes/breeze/theme.conf" 2>/dev/null || true
+        fi
+        say "SDDM login screen now shows the Kian Nightscape wallpaper"
     fi
 
     # The Plasma wallpaper/panel/theme all come from the skel appletsrc and

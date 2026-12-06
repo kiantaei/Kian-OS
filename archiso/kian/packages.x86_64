@@ -42,9 +42,8 @@ xf86-input-libinput
 xf86-input-vmmouse
 xf86-video-vesa
 # ---- KDE Plasma desktop (Kian-branded via airootfs overlay) ----
-# Session: Plasma X11 (/usr/share/xsessions/plasma.desktop). VMware and QEMU
-# guest tooling (vmwgfx/modesetting + xrandr) behave best on X11, and SDDM
-# autologins straight into it (see etc/sddm.conf.d/kian-live-autologin.conf).
+# Session: SDDM autologins into Plasma; on Plasma 6.8 the shipped session is
+# Wayland (kwin_wayland) — the same setup boots fine on VMware and QEMU.
 plasma-desktop
 plasma-workspace
 plasma-nm

@@ -23,13 +23,14 @@ airootfs_image_type="squashfs"
 # every boot, and zstd is several times faster to decompress than
 # xz -9e while staying a similar size. This is the single biggest boot-time
 # win on the live medium.
-# Level 19 instead of 15: GitHub Releases rejects release assets above the
-# hard 2 GiB limit (2147483648 bytes) and the ISO reached 2.414 GB after the
-# Proton/multilib additions. zstd supports ONLY -Xcompression-level here
-# (-Xdict-size is an xz option — run 43496884928 failed on it); the size
-# saving comes mainly from dropping linux-firmware from the live ISO (see
-# packages.x86_64), level 19 adds a few percent of margin.
-airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '19' '-b' '1M')
+# Level 21 instead of 19: GitHub Releases rejects release assets above the
+# hard 2 GiB limit (2147483648 bytes) and the KDE Plasma edition exceeded it
+# at level 19 (2.36 GB). zstd supports ONLY -Xcompression-level here
+# (-Xdict-size is an xz option — run 43496884928 failed on it). Level 21
+# compresses a few percent better at a negligible boot-time cost; the rest of
+# the size saving comes from dropping linux-firmware from the live ISO (see
+# packages.x86_64 and airootfs/root/customize_airootfs.sh).
+airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '21' '-b' '1M')
 # Serial console is enabled so the ISO can be verified programmatically in CI
 # (QEMU) and debugged headlessly; tty0 stays the primary console on screen.
 # cow_spacesize=2G: the default (non-persistent) session writes to a RAM
@@ -40,7 +41,6 @@ kernel_params_x86_64="console=ttyS0,115200n8 console=tty0 cow_spacesize=2G"
 file_permissions=(
   ["/etc/sudoers.d/kian-wheel"]="0:0:440"
   ["/usr/local/bin/kian-setup"]="0:0:755"
-  ["/usr/local/bin/kian-panel-position-fix"]="0:0:755"
   ["/usr/local/bin/kian-trust-desktop"]="0:0:755"
   ["/usr/local/bin/kian-install"]="0:0:755"
   ["/usr/local/bin/kian-persist"]="0:0:755"

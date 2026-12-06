@@ -107,7 +107,7 @@ expect <<'EOT' || STATUS=1
 
     # --- 3. wait for the success banner (this is the step that used to die
     #        with 'fstab came out empty' on real hardware) ---
-    set timeout 3600
+    set timeout 4800
     expect {
         -re "Kian OS is installed on /dev/vda" {
             puts "\n=== INSTALL_OK: kian-install completed on /dev/vda ==="

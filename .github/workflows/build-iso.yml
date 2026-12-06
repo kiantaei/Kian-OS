@@ -111,7 +111,7 @@ jobs:
       - name: Real disk-install test (kian-install end-to-end in QEMU)
         id: installtest
         continue-on-error: true
-        timeout-minutes: 90
+        timeout-minutes: 120
         run: |
           truncate -s 14G build/install-test-disk.img
           TEST_RC=0

@@ -1,15 +1,46 @@
 #!/bin/bash
 # Kian OS — desktop guard, runs once from XDG autostart after login.
 #
-# The KDE panel is anchored by the shipped plasma appletsrc and does not
-# re-snap after display mode changes (the XFCE bug kian-panel-position-fix
-# used to patch is gone with XFCE). What can still go wrong: plasmashell
-# dying during startup would leave an empty screen with nothing to click —
-# restart it so the user always has a desktop.
+# The KDE panel is anchored by the shipped plasma appletsrc. What can go
+# wrong on a live/first-login session:
+#   * plasmashell dying during startup leaves an empty screen — restart it;
+#   * Plasma 6 rewrites plasma-org.kde.plasma.desktop-appletsrc on first
+#     login and can drop the wallpaper section (observed on 6.8: the panel
+#     survives but the Image= key vanishes) — re-apply the Kian wallpaper
+#     with Plasma's own tool, which writes the exact format this Plasma uses;
+#   * the panel containment itself can go missing in a broken home — re-seed
+#     the shipped layout and reload the shell.
+set -u
 
 sleep "${KIAN_DESKTOP_GUARD_DELAY:-8}"
+
+WALLPAPER=/usr/share/backgrounds/kian/kian-wallpaper.png
+APPLETSRC="${HOME}/.config/plasma-org.kde.plasma.desktop-appletsrc"
+SKEL_APPLETSRC=/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc
+
+# 1) plasmashell dead? restart it so the user always has a desktop.
 if ! pgrep -x plasmashell >/dev/null 2>&1; then
     nohup plasmashell >/dev/null 2>&1 &
+fi
+
+# 2) wallpaper: if the user's Plasma config does not reference the Kian
+#    wallpaper (Plasma dropped the key, or the home predates this release),
+#    apply it through plasma-apply-wallpaperimage — Plasma writes its own
+#    config, so the format is always right and it renders immediately.
+if [ -f "$WALLPAPER" ] && command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
+    if [ -f "$APPLETSRC" ] && grep -q 'kian-wallpaper' "$APPLETSRC"; then
+        : # already pointing at the Kian wallpaper
+    else
+        plasma-apply-wallpaperimage "$WALLPAPER" >/dev/null 2>&1 || true
+    fi
+fi
+
+# 3) panel containment gone? re-seed the shipped Kian layout and reload.
+if [ -f "$APPLETSRC" ] && ! grep -q 'org.kde.plasma.private.panel' "$APPLETSRC"; then
+    if [ -f "$SKEL_APPLETSRC" ]; then
+        cp -f "$SKEL_APPLETSRC" "$APPLETSRC" 2>/dev/null || true
+        nohup plasmashell --replace >/dev/null 2>&1 &
+    fi
 fi
 
 touch /tmp/kian-desktop-guard-ran
