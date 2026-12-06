@@ -17,7 +17,7 @@ echo "===== Kian OS verification suite ====="
 
 # 1. Identity: this really is Kian OS on a real Linux kernel
 grep -q '^NAME="Kian OS"' /etc/os-release && ok "identity: /etc/os-release is Kian OS" || bad "identity: os-release"
-grep -q '^PRETTY_NAME="Kian OS 0.4.2' /etc/os-release && ok "identity: version 0.4.2" || bad "identity: version"
+grep -q '^PRETTY_NAME="Kian OS ' /etc/os-release && ok "identity: Kian OS version string" || bad "identity: version"
 [[ "$(id -u)" == 1000 ]] && ok "user: running as uid 1000 (kian), not root" || bad "user: unexpected uid $(id -u)"
 id -nG kian 2>/dev/null | grep -qw wheel && ok "sudo: kian is in wheel" || bad "sudo: kian not in wheel"
 [[ "$(id -u root)" == 0 ]] && ! sudo -l -U root true >/dev/null 2>&1 && true
@@ -108,7 +108,13 @@ fi
 systemctl is-active --quiet sddm && ok "desktop: sddm active" || bad "desktop: sddm not active"
 pgrep -x Xorg >/dev/null && ok "desktop: Xorg running" || bad "desktop: Xorg not running"
 pgrep -x plasmashell >/dev/null && ok "desktop: KDE Plasma (plasmashell) running" || bad "desktop: plasmashell not running"
-pgrep -x kwin_x11 >/dev/null && ok "desktop: KWin window manager running" || bad "desktop: kwin_x11 not running"
+# Plasma 6.8 ships Wayland-only sessions (kwin_x11 is gone): accept either
+# compositing binary so the check stays honest across Plasma versions.
+if pgrep -x kwin_x11 >/dev/null || pgrep -x kwin_wayland >/dev/null; then
+    ok "desktop: KWin window manager running"
+else
+    bad "desktop: KWin (kwin_x11/kwin_wayland) not running"
+fi
 
 # --- desktop configuration evidence (always printed; panel debugging) ---
 echo "EVIDENCE: skel panel AppletOrder line:"

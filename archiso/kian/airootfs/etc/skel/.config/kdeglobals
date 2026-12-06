@@ -1,11 +1,13 @@
-# Kian OS global Plasma look: Breeze Dark + breeze icons (native KDE theming,
-# replacing the XFCE-era Materia/Papirus GTK setup).
+# Kian OS global Plasma look: the KianNightscape color scheme (dark purple,
+# shipped in skel .local/share/color-schemes/) with a purple accent on top of
+# native Breeze widgets and icons.
 
 [KDE]
 widgetStyle=breeze
 
 [General]
-ColorScheme=BreezeDark
+ColorScheme=KianNightscape
+AccentColor=155,89,208
 
 [Icons]
 Theme=breeze-dark
