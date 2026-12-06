@@ -1,21 +1,33 @@
 #!/bin/bash
 # Kian OS — desktop guard, runs once from XDG autostart after login.
 #
-# The KDE panel/desktop is anchored by the shipped Plasma appletsrc. What
-# can go wrong on a live/first-login (or upgraded-persistent-home) session:
-#   * plasmashell dying during startup leaves an empty screen — restart it;
-#   * Plasma 6 rewrites plasma-org.kde.plasma.desktop-appletsrc on first
-#     login and can drop the wallpaper section (observed on 6.8: the panel
-#     survives but the Image= key vanishes) — re-apply the Kian wallpaper
-#     with Plasma's own tool, which writes the exact format this Plasma uses;
-#   * the layout can reference an applet whose package does not resolve
-#     (a stale/broken home, or a rewritten file) — plasmashell then shows
-#     "Error loading Applet: package format is invalid (does not contain
-#     any metadata)" and the containment (with the wallpaper) dies. Detect
-#     it deterministically: every applet plugin= must have an installed
-#     plasmoid package; otherwise re-seed the shipped Kian layout;
-#   * a plasmoid directory in the home WITHOUT metadata.json is a broken
-#     package that can never load — remove it.
+# The KDE panel/desktop is anchored by the Plasma appletsrc. What has gone
+# wrong in practice on a live session or an upgraded persistent home:
+#   * the panel containment carries the WRONG plugin id. Plasma 5 and 6
+#     panels are containments of `org.kde.panel`; releases up to 0.5.1 wrote
+#     `org.kde.plasma.private.panel`, which no Plasma release provides. The
+#     containment then fails to load and plasmashell shows exactly
+#       "Error loading Applet: package format is invalid (does not contain
+#     any metadata)"
+#     with NO taskbar. That id is repaired in place (the user keeps the rest
+#     of their panel) and the shell reloaded;
+#   * the layout references an applet whose plasmoid package does not resolve
+#     (stale home, or a package removed by an update). Plasma cannot load
+#     such a section and shows the same dialog. Those applet sections are
+#     pruned and removed from AppletOrder;
+#   * a plasmoid directory in the home WITHOUT metadata.json, or whose
+#     directory name is not its plugin id, is a package Plasma can never
+#     load — removed so the system package is used instead;
+#   * plasmashell died during startup, or there is no layout at all — the
+#     shipped Kian layout (which carries plugin=org.kde.panel) is seeded;
+#   * Plasma 6 rewrites the appletsrc on first login and can drop the
+#     wallpaper section (observed on 6.8: panel survives, Image= vanishes) —
+#     the Kian wallpaper is re-applied with Plasma's own
+#     plasma-apply-wallpaperimage, which writes the exact format that Plasma
+#     uses and renders immediately.
+#
+# Every action is logged to the journal (`logger -t kian-desktop-guard`) so
+# the CI login check can see what the guard did and judge the result.
 set -u
 
 sleep "${KIAN_DESKTOP_GUARD_DELAY:-8}"
@@ -24,63 +36,207 @@ WALLPAPER=/usr/share/backgrounds/kian/kian-wallpaper.png
 APPLETSRC="${HOME}/.config/plasma-org.kde.plasma.desktop-appletsrc"
 SKEL_APPLETSRC="${KIAN_SKEL_APPLETSRC:-/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc}"
 PLASMOIDS="${KIAN_PLASMOIDS_DIR:-/usr/share/plasma/plasmoids}"
+USER_PLASMOIDS="${HOME}/.local/share/plasma/plasmoids"
+TMPLOG=/tmp/kian-desktop-guard.log
 
-# 1) plasmashell dead? restart it so the user always has a desktop.
+log() {
+    echo "kian-desktop-guard: $*" >&2
+    command -v logger >/dev/null 2>&1 && logger -t kian-desktop-guard "$*" 2>/dev/null
+    printf '%s %s\n' "$(date '+%H:%M:%S')" "$*" >>"$TMPLOG" 2>/dev/null || true
+}
+
+reload_shell() {
+    # --replace takes over the running shell (and dismisses the error dialog);
+    # with no shell running a plain start is the right thing.
+    if pgrep -x plasmashell >/dev/null 2>&1; then
+        nohup plasmashell --replace >/dev/null 2>&1 &
+    else
+        nohup plasmashell >/dev/null 2>&1 &
+    fi
+    # give the new shell time to read the repaired config before we verify
+    sleep "${KIAN_DESKTOP_GUARD_SETTLE:-6}"
+}
+
+plasmoid_present() {
+    local p="$1"
+    [ -f "$PLASMOIDS/$p/metadata.json" ] || [ -f "$USER_PLASMOIDS/$p/metadata.json" ]
+}
+
+# Print "key|plugin" for every applet section whose package is not installed.
+# key is e.g. [Containments][2][Applets][3].
+unresolved_applets() {
+    awk '
+        /^\[Containments\]\[[^]]*\]\[Applets\]\[[0-9]+\]$/ { key=$0; next }
+        /^\[/ { key="" ; next }
+        key != "" && /^plugin=/ { sub(/^plugin=[ \t]*/, ""); print key "|" $0; key="" }
+    ' "$1" | while IFS='|' read -r key p; do
+        case "$p" in
+            "") continue ;;
+        esac
+        plasmoid_present "$p" || printf '%s|%s\n' "$key" "$p"
+    done
+}
+
+# Remove the given applet sections from the layout, and drop their ids from
+# the containment's AppletOrder so Plasma does not look for them either.
+prune_applets() {
+    local f="$1" list="$2" keys pairs
+    keys="$(printf '%s\n' "$list" | cut -d'|' -f1)"
+    pairs="$(printf '%s\n' "$list" | awk -F'|' '{
+        c = $1; sub(/^\[Containments\]\[/, "", c); sub(/\].*/, "", c)
+        a = $1; sub(/.*\]\[/, "", a); sub(/\]$/, "", a)
+        print c "|" a "|" $2
+    }')"
+    awk -v badkeys="$keys" -v badpairs="$pairs" '
+        BEGIN {
+            n = split(badkeys, k, "\n")
+            for (i = 1; i <= n; i++) if (k[i] != "") bad[k[i]] = 1
+            m = split(badpairs, p, "\n")
+            for (i = 1; i <= m; i++) {
+                if (p[i] == "") continue
+                split(p[i], f, "|")
+                badord[f[1] SUBSEP f[2]] = 1
+            }
+        }
+        {
+            if ($0 ~ /^\[/) {
+                skip = 0; curcon = ""
+                if (match($0, /^\[Containments\]\[[^]]*\]\[Applets\]\[[^]]*\]/)) {
+                    key = substr($0, 1, RLENGTH)
+                    if (key in bad) { skip = 1; next }
+                } else if (match($0, /^\[Containments\]\[[^]]*\]\[General\]$/)) {
+                    curcon = substr($0, RSTART, RLENGTH)
+                    sub(/^\[Containments\]\[/, "", curcon); sub(/\].*/, "", curcon)
+                }
+            }
+            if (skip) next
+            if (curcon != "" && $0 ~ /^AppletOrder=/) {
+                val = substr($0, index($0, "=") + 1)
+                # Plasma writes this list semicolon-separated; older files used
+                # commas. Keep whichever separator the file already uses.
+                sep = (index(val, ";") > 0) ? ";" : ","
+                out = ""; d = split(val, parts, "[;,]")
+                for (j = 1; j <= d; j++)
+                    if (parts[j] != "" && !((curcon SUBSEP parts[j]) in badord)) out = out (out == "" ? "" : sep) parts[j]
+                print "AppletOrder=" out
+                next
+            }
+            print
+        }
+    ' "$f" >"$f.kian-tmp" && mv -f "$f.kian-tmp" "$f"
+}
+
+# Repair the layout in place. Returns 0 when it changed something.
+sanitize_layout() {
+    local f="$1" list changed=1
+    [ -f "$f" ] || return 1
+    if grep -qE '^plugin=org\.kde\.plasma\.private\.panel[[:space:]]*$' "$f"; then
+        sed -i 's/^plugin=org\.kde\.plasma\.private\.panel[[:space:]]*$/plugin=org.kde.panel/' "$f" \
+            && log "repaired panel containment plugin id: org.kde.plasma.private.panel -> org.kde.panel"
+        changed=0
+    fi
+    list="$(unresolved_applets "$f")"
+    if [ -n "$list" ]; then
+        printf '%s\n' "$list" | while IFS='|' read -r key p; do
+            [ -n "$p" ] && log "pruning applet '$p' ($key): no installed plasmoid package"
+        done
+        prune_applets "$f" "$list"
+        log "removed $(printf '%s\n' "$list" | wc -l) unresolvable applet section(s) from the layout"
+        changed=0
+    fi
+    return $changed
+}
+
+layout_usable() {
+    local f="$1"
+    [ -f "$f" ] || return 1
+    grep -qE '^plugin=org\.kde\.panel[[:space:]]*$' "$f" || return 1
+    grep -qE '^plugin=org\.kde\.(plasma\.folder|desktopcontainment)[[:space:]]*$' "$f" || return 1
+    return 0
+}
+
+seed_layout() {
+    # A home that has never logged in has no ~/.config yet, and cp into a
+    # missing directory fails silently — the layout then stays absent while
+    # the log claims it was seeded.
+    mkdir -p "$(dirname "$APPLETSRC")" 2>/dev/null || true
+    [ -f "$APPLETSRC" ] && cp -f "$APPLETSRC" "$APPLETSRC.kian-backup" 2>/dev/null || true
+    cp -f "$SKEL_APPLETSRC" "$APPLETSRC" 2>/dev/null || true
+    [ -s "$APPLETSRC" ]
+}
+
+repair=0
+
+# 1) plasmashell dead? start it so the user always has a desktop.
 if ! pgrep -x plasmashell >/dev/null 2>&1; then
-    nohup plasmashell >/dev/null 2>&1 &
+    log "plasmashell is not running — starting it"
+    reload_shell
 fi
 
-# 2) broken layout? Every applet referenced in the user's appletsrc must
-#    resolve to an installed plasmoid package (dir with metadata.json under
-#    /usr/share/plasma/plasmoids). The panel shell itself is not a plasmoid
-#    package. A missing package means plasmashell shows the "Error loading
-#    Applet" dialog and the containment dies — back the file up and re-seed
-#    the shipped Kian layout, then reload the shell (which also dismisses
-#    the error dialog).
-broken=0
-if [ ! -f "$APPLETSRC" ]; then
-    broken=1                                  # no layout at all
-else
-    plugins="$(awk '
-        /^\[Containments\]\[[^]]*\]\[Applets\]\[[^]]*\]$/ { capture=1; next }
-        /^\[/ { capture=0 }
-        capture && /^plugin=/ { sub(/^plugin=[ \t]*/, ""); print }
-    ' "$APPLETSRC" | sort -u)"
-    for p in $plugins; do
-        [ "$p" = "org.kde.plasma.private.panel" ] && continue   # the shell itself
-        if [ ! -f "$PLASMOIDS/$p/metadata.json" ]; then
-            echo "kian-desktop-guard: applet '$p' has no installed package — re-seeding the Kian layout"
-            broken=1
-            break
+# 2) Broken plasmoid packages in the home can shadow or replace system
+#    applets and can never load — remove them.
+if [ -d "$USER_PLASMOIDS" ]; then
+    for d in "$USER_PLASMOIDS"/*/; do
+        [ -d "$d" ] || continue
+        name="$(basename "$d")"
+        if [ ! -f "$d/metadata.json" ]; then
+            log "removing broken plasmoid package (no metadata.json): $name"
+            rm -rf "$d"
+            repair=1
+            continue
+        fi
+        id="$(sed -n 's/.*"Id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$d/metadata.json" | head -1)"
+        if [ -n "$id" ] && [ "$id" != "$name" ]; then
+            log "removing plasmoid package '$name': it declares Id '$id', so Plasma never loads it"
+            rm -rf "$d"
+            repair=1
         fi
     done
 fi
-# A plasmoid dir in the home without metadata.json is broken beyond repair.
-# Removing it fixes the package — the layout itself is untouched, so this
-# does NOT force a re-seed.
-for d in "${HOME}/.local/share/plasma/plasmoids/"*/; do
-    [ -d "$d" ] || continue
-    if [ ! -f "$d/metadata.json" ]; then
-        echo "kian-desktop-guard: removing broken plasmoid package (no metadata.json): $d"
-        rm -rf "$d"
-    fi
-done
-# Panel containment missing is also a broken layout (empty screen).
-if [ -f "$APPLETSRC" ] && ! grep -q 'org.kde.plasma.private.panel' "$APPLETSRC"; then
-    broken=1
-fi
-if [ "$broken" -eq 1 ] && [ -f "$SKEL_APPLETSRC" ]; then
-    cp -f "$APPLETSRC" "$APPLETSRC.kian-backup" 2>/dev/null || true
-    cp -f "$SKEL_APPLETSRC" "$APPLETSRC" 2>/dev/null || true
-    nohup plasmashell --replace >/dev/null 2>&1 &
+
+# 3) No layout at all: seed the shipped one.
+if [ ! -f "$APPLETSRC" ]; then
+    log "no Plasma layout in this home — seeding the Kian layout"
+    seed_layout || log "WARNING: could not write $APPLETSRC from $SKEL_APPLETSRC"
+    repair=1
 fi
 
-# 3) wallpaper: if the user's Plasma config does not reference the Kian
-#    wallpaper (Plasma dropped the key, or the home predates this release),
-#    apply it through plasma-apply-wallpaperimage — Plasma writes its own
-#    config, so the format is always right and it renders immediately.
-#    Runs after the re-seed: the re-seeded layout already carries it, so
-#    this only fires for homes that kept a valid layout without wallpaper.
+# 4) Repair what is in it (wrong containment id, unresolvable applets).
+sanitize_layout "$APPLETSRC" && repair=1
+
+# 5) Still no panel/desktop containment? The layout cannot be fixed in place;
+#    seed the shipped layout and sanitize the result too. Never seed from a
+#    file that repeats the containment bug, and never leave an applet that has
+#    no installed package (the previous attempt re-seeded into the same error).
+if ! layout_usable "$APPLETSRC"; then
+    if [ -f "$SKEL_APPLETSRC" ] && grep -qE '^plugin=org\.kde\.panel[[:space:]]*$' "$SKEL_APPLETSRC"; then
+        log "layout has no usable panel/desktop containment — re-seeding the shipped Kian layout"
+        seed_layout
+        sanitize_layout "$APPLETSRC" || true
+        repair=1
+    else
+        log "REFUSING to re-seed: the shipped layout has no org.kde.panel containment"
+    fi
+fi
+
+if [ "$repair" -eq 1 ]; then
+    reload_shell
+fi
+
+# 6) Say out loud whether the desktop is actually up.
+if pgrep -x plasmashell >/dev/null 2>&1; then
+    if layout_usable "$APPLETSRC"; then
+        log "post-check: plasmashell running, panel and desktop containments present"
+    else
+        log "post-check: plasmashell running but the layout still has no usable panel containment"
+    fi
+else
+    log "post-check: plasmashell is NOT running"
+fi
+
+# 7) Wallpaper: if the config does not reference the Kian wallpaper (Plasma
+#    dropped the key, or the home predates this release), apply it through
+#    plasma-apply-wallpaperimage so the format matches this Plasma exactly.
 if [ -f "$WALLPAPER" ] && command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
     if [ -f "$APPLETSRC" ] && grep -q 'kian-wallpaper' "$APPLETSRC"; then
         : # already pointing at the Kian wallpaper

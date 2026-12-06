@@ -235,28 +235,42 @@ it in `build\out\`:
 .\build.ps1
 ```
 
-**Continuous integration:** every push to `main` triggers
-[`.github/workflows/build-iso.yml`](.github/workflows/build-iso.yml), which
-builds the ISO inside an `archlinux:base-devel` container, runs a **real
-QEMU boot test** (serial login as `kian`, gcc/g++/python/pacman/filesystem/
-desktop-service checks, desktop screenshots) and publishes the ISO to GitHub
-Releases (rolling `latest` release + per-tag releases). Build/test logs are
-the real outputs — nothing is simulated.
+**Continuous integration:** every commit on every branch (and every tag)
+starts two workflows:
 
-### Automated QEMU boot test
+- [`.github/workflows/build-iso.yml`](.github/workflows/build-iso.yml) builds
+  the ISO inside an `archlinux:base-devel` container, runs the real
+  disk-install test and publishes the ISO to GitHub Releases (rolling
+  `latest` release + per-tag releases).
+- [`.github/workflows/check-login.yml`](.github/workflows/check-login.yml)
+  boots that ISO in QEMU and reports, in its run Summary, whether **login and
+  the KDE desktop work** (`LOGIN AND DESKTOP WORK` / `DO NOT WORK`) — it is
+  red when they do not.
+- [`.github/workflows/cleanup-artifacts.yml`](.github/workflows/cleanup-artifacts.yml)
+  runs daily at 03:00 UTC and deletes Actions artifacts older than 7 days
+  (keeping the newest 6 and the newest per workflow). Release assets — the
+  published ISOs — are never deleted.
+
+Build/test logs are the real outputs — nothing is simulated.
+
+### Automated QEMU boot and login test
 
 `scripts/ci-boot-test.sh` boots the ISO with `-display none -serial mon:stdio`,
 then:
 
 1. waits for the `kian-os login:` prompt on the serial console,
 2. logs in as `kian` / `kian` (real PAM login),
-3. waits for LightDM + the XFCE session and captures **desktop screenshots**
+3. waits for SDDM + the KDE Plasma session and captures **desktop screenshots**
    through the QEMU monitor,
 4. runs `/usr/local/share/kian-ci/verify-commands.sh` inside the booted system
    (identity, sudo group, gcc, g++, python, filesystem writes, `pacman -Sy` +
-   real package install over the network, lightdm/Xorg/xfce4-session status,
-   Asia/Tehran timezone),
+   real package install over the network, sddm/Plasma status, the Plasma panel
+   containment id, Asia/Tehran timezone, and a journal check that plasmashell
+   did **not** log `Error loading Applet: package format is invalid`),
 5. powers the VM off via `sudo systemctl poweroff`.
+
+`scripts/ci-login-verdict.sh` turns that transcript into the WORKS / DOES NOT
+WORK verdict printed in the action run Summary.
 
 Each check prints `CHECK_PASS` / `CHECK_FAIL` / `CHECK_NET_FAIL` (network
 failures are reported honestly, never simulated). Screenshots and the full

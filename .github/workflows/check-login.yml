@@ -1,0 +1,158 @@
+name: Check Kian OS login
+
+# Answers one question, with evidence: does the ISO produced by the build
+# workflow really boot, accept the kian login, and bring up the KDE desktop?
+#
+# Triggered automatically on EVERY commit: every push (any branch, any tag)
+# starts "Build Kian OS ISO", and this workflow then starts on that build's
+# ISO artifact for the same commit. It can also be run by hand against a
+# published ISO URL.
+#
+# The verdict is printed in the run Summary and the job is red when login is
+# broken, so a broken login can never look green.
+#
+# How it works: scripts/ci-boot-test.sh boots the ISO in QEMU (TCG, no KVM),
+# waits for the serial getty, logs in as kian/kian, waits for sddm and
+# plasmashell, runs the in-system verify-commands.sh suite (identity, tools,
+# Plasma layout, no "Error loading Applet" in the journal) and powers off.
+# scripts/ci-login-verdict.sh turns that transcript into the WORKS / DOES NOT
+# WORK verdict. Every claim in the summary comes from the transcript.
+
+on:
+  workflow_run:
+    workflows: ["Build Kian OS ISO"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      iso_url:
+        description: "Direct URL of an ISO to check (leave empty for the rolling 'latest' release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  login:
+    # A cancelled build has no ISO; skip instead of reporting a false verdict.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    container:
+      image: archlinux:base-devel
+      options: --privileged
+    steps:
+      - name: Checkout repository (scripts)
+        uses: actions/checkout@v4
+
+      - name: Install test dependencies
+        run: |
+          pacman -Syu --noconfirm qemu-desktop expect socat netpbm git curl unzip
+
+      - name: Download the ISO built by the triggering build run
+        id: artifact
+        if: github.event_name == 'workflow_run'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: kian-os-*-build
+          merge-multiple: true
+          path: iso
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve the ISO to test
+        id: iso
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISO_URL: ${{ github.event.inputs.iso_url }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p iso
+          SRC=""
+          NOTE=""
+          FOUND="$(ls iso/*.iso 2>/dev/null | head -1 || true)"
+          if [ -n "$FOUND" ]; then
+            SRC="$FOUND"
+            NOTE="artifact of build run ${{ github.event.workflow_run.id }} (commit ${{ github.event.workflow_run.head_sha }})"
+          elif [ -n "${ISO_URL:-}" ]; then
+            echo "downloading $ISO_URL"
+            curl -sSL --fail --retry 3 -o iso/checked.iso "$ISO_URL"
+            SRC=iso/checked.iso
+            NOTE="explicit iso_url input"
+          else
+            # Fallback: the rolling release keeps exactly one current ISO.
+            code=$(curl -sS -o /tmp/release.json -w '%{http_code}' \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$REPO/releases/tags/latest")
+            if [ "$code" != "200" ]; then
+              echo "::error::No ISO to test: the build artifact is missing and there is no 'latest' release (HTTP $code)."
+              exit 1
+            fi
+            url=$(awk 'BEGIN{RS="},"} /"name": *"kian-os-[^"]*\.iso"/ {
+              if (match($0, /"browser_download_url": *"http[^"]*"/)) {
+                u = substr($0, RSTART, RLENGTH); sub(/"browser_download_url": *"/, "", u); sub(/"$/, "", u); print u; exit
+              }
+            }' /tmp/release.json)
+            if [ -z "$url" ]; then
+              echo "::error::The 'latest' release has no ISO asset to test."
+              exit 1
+            fi
+            commit=$(awk 'BEGIN{RS="},"} /- commit: / { if (match($0, /- commit: [0-9a-f]+/)) { c = substr($0, RSTART, RLENGTH); sub(/- commit: /, "", c); print c; exit } }' /tmp/release.json)
+            echo "downloading $url"
+            curl -sSL --fail --retry 3 -o iso/checked.iso "$url"
+            SRC=iso/checked.iso
+            NOTE="rolling 'latest' release ISO (built from commit ${commit:-unknown}; this run's build artifact was not available)"
+          fi
+          [ -s "$SRC" ] || { echo "::error::Resolved ISO is missing or empty: $SRC"; exit 1; }
+          if [ -f "${SRC%.iso}.sha256" ]; then
+            ( cd "$(dirname "$SRC")" && sha256sum -c --ignore-missing "$(basename "${SRC%.iso}.sha256")" ) \
+              || { echo "::error::ISO checksum does not match the published .sha256"; exit 1; }
+          fi
+          echo "iso=$SRC" >> "$GITHUB_OUTPUT"
+          echo "note=$NOTE" >> "$GITHUB_OUTPUT"
+          ls -lh "$SRC"
+
+      - name: Boot the ISO and check the login
+        id: boot
+        run: |
+          set +e
+          bash scripts/ci-boot-test.sh "${{ steps.iso.outputs.iso }}" boot-test
+          rc=$?
+          set -e
+          echo "boot_rc=$rc" >> "$GITHUB_OUTPUT"
+          echo "boot test exit code: $rc"
+
+      - name: Write the WORKS / DOES NOT WORK verdict
+        id: verdict
+        if: always()
+        env:
+          KIAN_VERDICT_OUT: ${{ github.run_id }}-login-verdict.md
+        run: |
+          {
+            echo "### ISO under test"
+            echo
+            echo "- source: ${{ steps.iso.outputs.note }}"
+            echo "- file: ${{ steps.iso.outputs.iso }}"
+            echo "- boot test exit code: ${{ steps.boot.outputs.boot_rc }}"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/ci-login-verdict.sh boot-test/kian-serial-transcript.txt boot-test/boot-test-summary.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the evidence (transcript and desktop screenshots)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kian-os-login-check
+          path: |
+            boot-test/*
+            ${{ github.run_id }}-login-verdict.md
+          if-no-files-found: warn
+
+      - name: Fail the run when login does not work
+        if: always() && (steps.verdict.outcome != 'success' || steps.iso.outcome != 'success')
+        run: |
+          echo "::error::Kian OS login check did not pass — see the run Summary for the verdict and the serial transcript artifact."
+          exit 1

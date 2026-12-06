@@ -1,0 +1,119 @@
+name: Clean up CI artifacts
+
+# Housekeeping for the build workflow's disk usage: Actions artifacts
+# (ISO copies, transcripts, screenshots) pile up on every commit because
+# "Build Kian OS ISO" uploads on every push. This cron job deletes the old
+# ones so the repository does not fill its Actions storage quota.
+#
+# Deletes ONLY Actions artifacts. Release assets (the published ISO on the
+# 'latest' and v* releases) are never touched, so a download link keeps
+# working.
+#
+# Policy: delete artifacts older than RETENTION_DAYS (default 7 days) while
+# always keeping the newest KEEP_PER_REPO (default 6) and the newest one of
+# every workflow. Runs daily at 03:00 UTC, and can be run by hand with other
+# values.
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      retention_days:
+        description: "Delete artifacts older than this many days"
+        required: false
+        default: "7"
+      keep:
+        description: "Always keep at least this many newest artifacts"
+        required: false
+        default: "6"
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: cleanup-artifacts
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      RETENTION_DAYS: ${{ github.event.inputs.retention_days || '7' }}
+      KEEP: ${{ github.event.inputs.keep || '6' }}
+    steps:
+      - name: Delete old Actions artifacts
+        run: |
+          set -euo pipefail
+          echo "repository: $REPO"
+          echo "policy: delete artifacts older than ${RETENTION_DAYS} days, keep the newest ${KEEP} per repository and the newest of every workflow"
+
+          # columns: id, workflow_id, created_at, name, size
+          gh api --paginate -H "Accept: application/vnd.github+json" \
+            "repos/${REPO}/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | [.id, (.workflow_run.workflow_id // 0), .created_at, .name, (.size_in_bytes|tostring)] | @tsv' \
+            > /tmp/artifacts.tsv
+          total=$(wc -l < /tmp/artifacts.tsv)
+          echo "artifacts found: ${total}"
+          if [ "$total" -eq 0 ]; then
+            echo "nothing to do" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          cutoff=$(date -u -d "-${RETENTION_DAYS} days" +%s)
+          sort -t$'\t' -k3,3r /tmp/artifacts.tsv > /tmp/artifacts.sorted.tsv
+
+          # ids that must never be deleted: the newest KEEP overall and the
+          # newest artifact of every distinct workflow (build vs login check)
+          keep_ids=$(head -n "${KEEP}" /tmp/artifacts.sorted.tsv | cut -f1)
+          per_workflow=$(sort -t$'\t' -k2,2 -k3,3r /tmp/artifacts.sorted.tsv | awk -F'\t' '!seen[$2]++ {print $1}')
+          protected=$(printf '%s\n%s\n' "$keep_ids" "$per_workflow" | sort -u)
+
+          deleted=0
+          kept_recent=0
+          kept_protected=0
+          failed=0
+          while IFS=$'\t' read -r id workflow_id created name size; do
+            iso_created=$(date -u -d "$created" +%s 2>/dev/null || echo 0)
+            if printf '%s\n' "$protected" | grep -qx "$id"; then
+              kept_protected=$((kept_protected + 1))
+              continue
+            fi
+            if [ "$iso_created" -ge "$cutoff" ]; then
+              kept_recent=$((kept_recent + 1))
+              continue
+            fi
+            echo "deleting artifact ${id} (${name}, ${size} bytes, created ${created})"
+            if gh api --method DELETE "repos/${REPO}/actions/artifacts/${id}" >/dev/null 2>&1; then
+              deleted=$((deleted + 1))
+            else
+              echo "::warning::could not delete artifact ${id} (${name})"
+              failed=$((failed + 1))
+            fi
+          done < /tmp/artifacts.sorted.tsv
+
+          {
+            echo "## Actions artifact cleanup"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| artifacts found | ${total} |"
+            echo "| deleted (older than ${RETENTION_DAYS} days) | ${deleted} |"
+            echo "| kept (newer than ${RETENTION_DAYS} days) | ${kept_recent} |"
+            echo "| kept (newest ${KEEP} / newest per workflow) | ${kept_protected} |"
+            echo "| delete failures | ${failed} |"
+            echo
+            echo "Release assets (the published ISOs on the \`latest\` and \`v*\` releases) are never deleted by this job."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          cat "$GITHUB_STEP_SUMMARY"
+          # A failed delete is reported as a warning; only a whole-job failure
+          # (API unreachable, auth) should turn the cron red.
+          if [ "$total" -gt 0 ] && [ "$failed" -eq "$total" ]; then
+            echo "::error::every delete failed — check the token permissions"
+            exit 1
+          fi

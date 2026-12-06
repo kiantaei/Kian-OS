@@ -1,26 +1,23 @@
 name: Build Kian OS ISO
 
 # Builds the Linux-based Kian OS ISO with archiso inside an official
-# archlinux container, runs a REAL QEMU boot test (serial login as kian,
-# gcc/python/pacman checks, desktop screenshots) and uploads the ISO to
-# GitHub Releases. All results shown are real build/test outputs.
+# archlinux container and publishes it to GitHub Releases. Runs on EVERY
+# commit (all branches), every tag and every pull request.
+#
+# Login/desktop verification lives in its own workflow, "Check Kian OS login"
+# (.github/workflows/check-login.yml): it boots the ISO this workflow
+# produced and reports whether login and the KDE desktop really work.
 
 on:
   push:
-    # Branches AND tags: without `tags` a `git push origin v0.4.0` matches no
-    # workflow at all, so the "Publish tagged release (v*)" step could never
-    # run. Path filters are ignored by GitHub for tag pushes.
-    branches: [ main ]
+    # Every commit on every branch: the point of this workflow is that what
+    # is on a branch is always known to build. Tags are listed too, otherwise
+    # `git push origin v0.5.2` would match no workflow at all.
+    branches: [ '**' ]
     tags:
       - 'v*'
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
   workflow_dispatch:
   pull_request:
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
 
 permissions:
   contents: write
@@ -46,6 +43,7 @@ jobs:
           bash -n build.sh
           bash -n scripts/ci-boot-test.sh
           bash -n scripts/ci-install-test.sh
+          bash -n scripts/ci-login-verdict.sh
           bash -n archiso/kian/airootfs/usr/local/bin/kian-setup
           bash -n archiso/kian/airootfs/usr/local/bin/kian-install
           bash -n archiso/kian/airootfs/usr/local/bin/kian-persist
@@ -56,6 +54,36 @@ jobs:
           bash -n archiso/kian/airootfs/usr/local/bin/kian-trust-desktop
           bash -n archiso/kian/airootfs/usr/bin/xenox
           bash -n archiso/kian/airootfs/usr/local/share/kian-ci/verify-commands.sh
+          # Plasma layout regression tripwire: a panel containment must be
+          # `plugin=org.kde.panel`. `org.kde.plasma.private.panel` (shipped
+          # until 0.5.1) does not exist in any Plasma release, which made
+          # plasmashell show "Error loading Applet: package format is invalid"
+          # with no taskbar. Both files below are checked.
+          APPLETSRC=archiso/kian/airootfs/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc
+          grep -q '^plugin=org\.kde\.panel$' "$APPLETSRC" \
+            || { echo "ERROR: $APPLETSRC has no 'plugin=org.kde.panel' panel containment"; exit 1; }
+          if grep -q 'private\.panel' "$APPLETSRC"; then
+            echo "ERROR: $APPLETSRC still uses the invalid containment id org.kde.plasma.private.panel"; exit 1
+          fi
+          echo "Plasma layout: panel containment id is valid"
+          # Every /usr/local/bin entry is a script run by path (autostart
+          # Exec= lines, kian-install, verify-commands): git mode 100644 makes
+          # it non-executable inside the ISO, so the step silently never runs.
+          # That is how the 0.5.1 applet fix and the branding step shipped dead.
+          missing=0
+          for f in archiso/kian/airootfs/usr/local/bin/*; do
+            [ -x "$f" ] || { echo "ERROR: $f is not executable (git mode 100644)"; missing=1; }
+          done
+          for d in archiso/kian/airootfs/etc/xdg/autostart/*.desktop; do
+            while read -r p; do
+              case "$p" in
+                /*) [ -x "archiso/kian/airootfs$p" ] \
+                      || { echo "ERROR: $d runs $p, which is missing or not executable"; missing=1; } ;;
+              esac
+            done <<< "$(grep -hoE '^(Exec|TryExec)=[^ ]*' "$d" | cut -d= -f2)"
+          done
+          [ "$missing" -eq 0 ] || exit 1
+          echo "Entry points: every /usr/local/bin script and autostart Exec= target is executable"
           # the pinned kianinstall fork must be reachable before we spend time
           # building an ISO (ls-remote = plain HTTPS query, works everywhere)
           echo "checking kianinstall fork pinned commit ..."
@@ -90,17 +118,10 @@ jobs:
       # The ISO is published even if a test fails, so the artifact is never
       # lost; failed tests are then marked by the final gates below and the
       # release notes state the outcomes honestly.
-      - name: Real QEMU boot test (BIOS + serial login + desktop)
-        id: boottest
-        continue-on-error: true
-        timeout-minutes: 60
-        run: |
-          bash scripts/ci-boot-test.sh build/out/kian-os-*.iso build/test
-          cat build/test/boot-test-summary.txt
-          echo "----- serial transcript (first 120 lines) -----"
-          head -120 build/test/kian-serial-transcript.txt || true
-          echo "----- serial transcript (last 80 lines) -----"
-          tail -80 build/test/kian-serial-transcript.txt || true
+      #
+      # The boot/login/desktop test is NOT here: it is the whole job of the
+      # "Check Kian OS login" workflow, which boots this workflow's ISO
+      # artifact on every commit and reports WORKS / DOES NOT WORK.
 
       # End-to-end proof that the installer really works: drives the REAL
       # `sudo kian-install` in QEMU against a 14 GiB virtual disk through its
@@ -205,7 +226,7 @@ jobs:
 
             - commit: ${{ github.sha }}
             - built with archiso in an archlinux:base-devel container
-            - QEMU boot test: **${{ steps.boottest.outcome }}**
+            - login/desktop check: see the "Check Kian OS login" action run for this commit
             - disk-install test (real kian-install run in QEMU): **${{ steps.installtest.outcome }}**
 
             Boot it in VMware (primary target), QEMU or VirtualBox.
@@ -230,16 +251,17 @@ jobs:
             Built with archiso (Arch Linux base). See README.md for details and
             the verification checklist.
 
-            - QEMU boot test: **${{ steps.boottest.outcome }}**
+            - QEMU boot/login test: see the "Check Kian OS login" workflow run for this commit
             - disk-install test (real kian-install run in QEMU): **${{ steps.installtest.outcome }}**
           files: |
             build/out/*.iso
             build/out/*.sha256
 
-      # Keep the run honest: the ISO is already uploaded, but failed tests
-      # must still turn the workflow red.
-      - name: Fail the run if a test failed
-        if: steps.boottest.outcome == 'failure' || steps.installtest.outcome == 'failure'
+      # Keep the run honest: the ISO is already uploaded, but a failed test
+      # must still turn the workflow red (the login/desktop test is the
+      # separate "Check Kian OS login" workflow and fails on its own run).
+      - name: Fail the run if the install test failed
+        if: steps.installtest.outcome == 'failure'
         run: |
-          echo "::error::QEMU boot test: ${{ steps.boottest.outcome }}; disk-install test: ${{ steps.installtest.outcome }}. The ISO was uploaded but is marked as failing in the release notes."
+          echo "::error::disk-install test: ${{ steps.installtest.outcome }}. The ISO was uploaded but is marked as failing in the release notes."
           exit 1

@@ -361,7 +361,18 @@ apply_branding() {
         [ -n "${uid:-}" ] || continue
         cp -a -n "$t/etc/skel/." "$home/" 2>/dev/null || true
         appletsrc="$home/.config/plasma-org.kde.plasma.desktop-appletsrc"
-        if [ -f "$appletsrc" ] && ! grep -q 'org.kde.plasma.private.panel' "$appletsrc"; then
+        # Plasma panels are containments of `org.kde.panel`; releases before
+        # 0.5.2 shipped `org.kde.plasma.private.panel`, which no Plasma
+        # provides — plasmashell then errors with "Error loading Applet:
+        # package format is invalid" and shows no taskbar. Upgrade an
+        # existing home in place so the user keeps their own panel, and only
+        # re-seed when there is no usable panel containment at all.
+        if [ -f "$appletsrc" ] && grep -q '^plugin=org\.kde\.plasma\.private\.panel' "$appletsrc"; then
+            cp -a "$appletsrc" "$appletsrc.kian-backup-$(date +%Y%m%d-%H%M%S)" 2>/dev/null || true
+            sed -i 's/^plugin=org\.kde\.plasma\.private\.panel[[:space:]]*$/plugin=org.kde.panel/' "$appletsrc" \
+                && say "repaired user $user's Plasma panel containment id (org.kde.plasma.private.panel -> org.kde.panel)"
+        fi
+        if [ -f "$appletsrc" ] && ! grep -q '^plugin=org\.kde\.panel[[:space:]]*$' "$appletsrc"; then
             cp -a "$appletsrc" "$appletsrc.kian-backup-$(date +%Y%m%d-%H%M%S)" 2>/dev/null || true
             cp -f "$t/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc" "$appletsrc" \
                 && say "seeded the Kian Plasma panel layout for user $user (previous layout backed up)"

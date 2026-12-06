@@ -6,17 +6,25 @@ uploaded as artifacts) and **manual VM verification** (VMware is the primary
 target). This file maps every requirement to its evidence and states honestly
 what is verified where.
 
-## Automated evidence (every `main` push)
+## Automated evidence (every commit, on every branch)
 
-`.github/workflows/build-iso.yml`:
-1. builds the ISO with archiso in an `archlinux:base-devel` container,
-2. boots it in QEMU (`scripts/ci-boot-test.sh`),
-3. logs in over the serial console as `kian` / `kian`,
-4. runs `/usr/local/share/kian-ci/verify-commands.sh` inside the booted OS,
-5. captures desktop screenshots, publishes the ISO to Releases.
+Three workflows in `.github/workflows`:
+
+- `build-iso.yml` — builds the ISO with archiso in an `archlinux:base-devel`
+  container, runs the real disk-install test and publishes the ISO to Releases
+  (rolling `latest` + per-tag). Runs on every commit, every tag, every PR.
+- `check-login.yml` — starts automatically on each of those builds, boots the
+  ISO it produced in QEMU, logs in over the serial console as `kian` / `kian`,
+  waits for SDDM + Plasma, runs `/usr/local/share/kian-ci/verify-commands.sh`
+  inside the booted OS, captures desktop screenshots, and prints
+  **LOGIN AND DESKTOP WORK** / **LOGIN AND DESKTOP DO NOT WORK** in the run
+  summary. The run is red when login does not work.
+- `cleanup-artifacts.yml` — daily cron at 03:00 UTC; deletes Actions
+  artifacts older than 7 days, always keeping the newest 6 and the newest per
+  workflow. Release assets (the published ISOs) are never deleted.
 
 Artifacts per run: `kian-os-0.5.1-x86_64.iso`, `.sha256`, serial transcript,
-boot-test summary, desktop screenshots.
+boot-test summary, login verdict, desktop screenshots.
 
 ## The 11-point checklist
 

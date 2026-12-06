@@ -396,5 +396,57 @@ fi
 # 9. Timezone (Kian identity)
 [[ "$(readlink -f /etc/localtime)" == *Asia/Tehran* ]] && ok "timezone: Asia/Tehran" || bad "timezone: $(readlink -f /etc/localtime 2>/dev/null || echo none)"
 
+# 10. Plasma desktop layout — the "Error loading Applet: package format is
+# invalid" regression. Plasma 5/6 panels are containments of plugin
+# `org.kde.panel`; a layout carrying `org.kde.plasma.private.panel` (or an
+# applet whose package is absent) makes plasmashell show that error and no
+# taskbar. Check the shipped layout AND the logged-in user's live layout.
+SKEL_APPLETSRC=/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc
+LIVE_APPLETSRC="${HOME}/.config/plasma-org.kde.plasma.desktop-appletsrc"
+for cfg in "$SKEL_APPLETSRC" "$LIVE_APPLETSRC"; do
+    [ -f "$cfg" ] || continue
+    if grep -q '^plugin=org\.kde\.plasma\.private\.panel' "$cfg"; then
+        bad "desktop: $cfg still carries the invalid containment id org.kde.plasma.private.panel"
+    elif grep -q '^plugin=org\.kde\.panel[[:space:]]*$' "$cfg"; then
+        ok "desktop: $cfg has the Plasma panel containment (plugin=org.kde.panel)"
+    else
+        bad "desktop: $cfg has no panel containment (plugin=org.kde.panel)"
+    fi
+done
+# every applet in the live layout must resolve to an installed plasmoid package
+MISSING_APPLETS=""
+if [ -f "$LIVE_APPLETSRC" ]; then
+    MISSING_APPLETS="$(awk '
+        /^\[Containments\]\[[^]]*\]\[Applets\]\[[^]]*\]$/ { capture=1; next }
+        /^\[/ { capture=0 }
+        capture && /^plugin=/ { sub(/^plugin=[ \t]*/, ""); print }
+    ' "$LIVE_APPLETSRC" | sort -u | while read -r p; do
+        [ -f "/usr/share/plasma/plasmoids/$p/metadata.json" ] \
+            || [ -f "${HOME}/.local/share/plasma/plasmoids/$p/metadata.json" ] \
+            || echo "$p"
+    done | paste -sd, -)"
+fi
+if [ -z "$MISSING_APPLETS" ]; then
+    ok "desktop: every applet in the live layout has an installed package"
+else
+    bad "desktop: applets with no installed package: ${MISSING_APPLETS}"
+fi
+# the shell that is actually running must be alive, and must not have hit the
+# applet error during this boot (the guard repairs the id before this check).
+if pgrep -x plasmashell >/dev/null 2>&1; then
+    ok "desktop: plasmashell is running"
+else
+    bad "desktop: plasmashell is not running"
+fi
+if JOURNAL="$(journalctl -b --no-pager 2>/dev/null)"; then
+    if printf '%s\n' "$JOURNAL" | grep -q "package format is invalid"; then
+        bad "desktop: plasmashell logged 'Error loading Applet: package format is invalid' this boot"
+    else
+        ok "desktop: no 'package format is invalid' applet error this boot"
+    fi
+else
+    echo "CHECK_SKIP: desktop: journal not readable as $(id -un) — applet error check skipped"
+fi
+
 echo "===== summary: PASS=${PASS} FAIL=${FAIL} ====="
 [[ ${FAIL} -eq 0 ]] && exit 0 || exit 1

@@ -2,6 +2,11 @@
 # Format: plasma-org.kde.plasma.desktop-appletsrc (stable across Plasma 5/6).
 # The desktop containment (1) carries the wallpaper; the panel (2) carries
 # Kickoff (Start menu), the icon task manager, the system tray and the clock.
+# PANEL PLUGIN ID: Plasma 5/6 panels are containments of plugin
+# `org.kde.panel`. An earlier revision wrote `org.kde.plasma.private.panel`,
+# which no Plasma provides — plasmashell then shows "Error loading Applet:
+# package format is invalid (does not contain any metadata)" and the panel
+# (taskbar) never appears. Keep this id exactly `org.kde.panel`.
 # NOTE: no activityId is set on purpose — Plasma re-parents containments to
 # the session's own activity on first login; a hardcoded foreign activity id
 # made Plasma rewrite the file and drop the wallpaper section.
@@ -24,7 +29,7 @@ formfactor=2
 immutability=1
 lastScreen=0
 location=4
-plugin=org.kde.plasma.private.panel
+plugin=org.kde.panel
 screen=0
 wallpaperplugin=org.kde.image
 
