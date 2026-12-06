@@ -41,6 +41,50 @@ grep -qE '^plugin=org\.kde\.plasma\.private\.panel' "$SKEL" \
     && fail "skel still carries the invalid containment id" \
     || pass "skel carries no invalid containment id"
 
+echo "== kian nightscape theme =="
+SLIDES=$AIR/usr/share/backgrounds/kian/slideshow
+LNF=$AIR/usr/share/plasma/look-and-feel/org.kian.nightscape
+grep -qx 'wallpaperplugin=org.kde.slideshow' "$SKEL" \
+    && pass "skel desktop containment runs the slideshow wallpaper" \
+    || fail "skel does not select org.kde.slideshow"
+grep -qx 'SlidePaths=/usr/share/backgrounds/kian/slideshow/' "$SKEL" \
+    && pass "skel slideshow points at the installed nightscape set" \
+    || fail "skel slideshow SlidePaths wrong or missing"
+grep -qx 'SlideInterval=1800' "$SKEL" \
+    && pass "skel rotates the background every 30 minutes" \
+    || fail "skel SlideInterval missing (background would not change)"
+n=$(find "$SLIDES" -maxdepth 1 -name '*.png' -size +100k 2>/dev/null | wc -l)
+[ "$n" -ge 2 ] && pass "slideshow set has $n images" || fail "slideshow set has $n usable image(s)"
+small=$(find "$SLIDES" -maxdepth 1 -name '*.png' -size -100k 2>/dev/null | wc -l)
+[ "$small" -eq 0 ] && pass "no truncated/empty slideshow images" || fail "$small slideshow image(s) under 100 KiB"
+grep -qE '^floating=1$' "$SKEL" && pass "panel shipped floating" || fail "panel floating setting missing"
+grep -qE '^panelOpacity=2$' "$SKEL" && pass "panel shipped translucent" || fail "panel opacity setting missing"
+python3 - "$LNF/metadata.json" <<'PY' && pass "global theme metadata is valid KPackage" || fail "global theme metadata invalid"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["KPackageStructure"] == "Plasma/LookAndFeel"
+assert d["KPlugin"]["Id"] == "org.kian.nightscape"
+PY
+grep -qx 'ColorScheme=KianNightscape' "$LNF/contents/defaults" \
+    && pass "global theme names the KianNightscape colour scheme" \
+    || fail "global theme does not set ColorScheme=KianNightscape"
+cmp -s "$AIR/usr/share/color-schemes/KianNightscape.colors" \
+       "$AIR/etc/skel/.local/share/color-schemes/KianNightscape.colors" \
+    && pass "colour scheme identical system-wide and in skel" \
+    || fail "system and skel KianNightscape.colors differ"
+for g in 'Colors:Window' 'Colors:View' 'Colors:Button' 'WM'; do
+    grep -qx "\[$g\]" "$AIR/usr/share/color-schemes/KianNightscape.colors" \
+        && pass "colour scheme has [$g]" || fail "colour scheme missing [$g]"
+done
+python3 - "$LNF/contents/previews/preview.png" <<'PY' && pass "theme preview renders at 400x250" || fail "theme preview missing or wrong size"
+import struct, sys
+data = open(sys.argv[1], "rb").read(33)
+assert data[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+assert struct.unpack(">II", data[16:24]) == (400, 250)
+PY
+[ "$(wc -c <"$LNF/contents/previews/fullscreenpreview.jpg" 2>/dev/null || echo 0)" -gt 20000 ] \
+    && pass "full-size theme preview present" || fail "full-size theme preview missing"
+
 echo "== desktop guard =="
 mkdir -p "$TMP/plasmoids/org.kde.plasma.icontasks" "$TMP/plasmoids/org.kde.plasma.digitalclock"
 for p in "$TMP"/plasmoids/*/; do echo '{"Id":"x"}' > "$p/metadata.json"; done
@@ -113,6 +157,71 @@ guard "$TMP/keep" "$TMP/broken-skel"
 cmp -s "$TMP/keep.before" "$TMP/keep/.config/plasma-org.kde.plasma.desktop-appletsrc" \
     && pass "guard refuses to re-seed from an unusable layout" \
     || fail "guard replaced a good layout with an unusable one"
+
+echo "== guard: wallpaper slideshow =="
+mkdir -p "$TMP/bin" "$TMP/slides"
+: >"$TMP/slides/kian-nightscape-1-night.png"
+: >"$TMP/slides/kian-nightscape-2-midnight.png"
+cat >"$TMP/bin/qdbus6" <<'FAKE'
+#!/bin/sh
+# Stand-in for qdbus6: records the call and writes what plasmashell's script
+# engine writes — the desktop's wallpaper plugin plus its config group.
+echo called >>"$HOME/.qdbus-called"
+cfg="$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"
+printf 'wallpaperplugin=org.kde.slideshow\n\n[Containments][1][Wallpaper][org.kde.slideshow][General]\nSlidePaths=%s/\nSlideInterval=1800\n' \
+    "$KIAN_SLIDESHOW_DIR" >>"$cfg"
+exit 0
+FAKE
+chmod +x "$TMP/bin/qdbus6"
+guard_db() {
+    PATH="$TMP/bin:$PATH" HOME="$1" KIAN_SLIDESHOW_DIR="$TMP/slides" \
+        KIAN_DESKTOP_GUARD_DELAY=0 KIAN_DESKTOP_GUARD_SETTLE=0 \
+        KIAN_SKEL_APPLETSRC="$SKEL" KIAN_PLASMOIDS_DIR="$TMP/plasmoids" \
+        bash "$GUARD" >"$TMP/guard.log" 2>&1
+}
+
+mkdir -p "$TMP/still/.config"
+cat >"$TMP/still/.config/plasma-org.kde.plasma.desktop-appletsrc" <<'EOF'
+[Containments][1]
+plugin=org.kde.plasma.folder
+wallpaperplugin=org.kde.image
+
+[Containments][1][Wallpaper][org.kde.image][General]
+Image=file:///usr/share/backgrounds/kian/kian-wallpaper.png
+
+[Containments][2]
+plugin=org.kde.panel
+EOF
+guard_db "$TMP/still"
+grep -q 'switched to the Kian Nightscape slideshow' "$TMP/guard.log" \
+    && pass "guard upgrades a still-image home to the slideshow" \
+    || fail "guard did not log the slideshow switch"
+grep -q "^SlidePaths=$TMP/slides/" \
+    "$TMP/still/.config/plasma-org.kde.plasma.desktop-appletsrc" \
+    && pass "guard wrote the slideshow path into the home config" \
+    || fail "guard did not write SlidePaths"
+guard_db "$TMP/still"
+[ "$(wc -l <"$TMP/still/.qdbus-called")" -eq 1 ] \
+    && pass "guard does not re-apply an already rotating wallpaper" \
+    || fail "guard re-applied the slideshow $(wc -l <"$TMP/still/.qdbus-called") times"
+
+# A slideshow pointing at someone else's directory is not ours: fix it.
+sed -i 's|^SlidePaths=.*|SlidePaths=/usr/share/wallpapers/Next/contents/images/|' \
+    "$TMP/still/.config/plasma-org.kde.plasma.desktop-appletsrc"
+guard_db "$TMP/still"
+[ "$(wc -l <"$TMP/still/.qdbus-called")" -eq 2 ] \
+    && pass "guard replaces a foreign slideshow with the Kian set" \
+    || fail "guard accepted a foreign slideshow path"
+
+# No scripting interface (neither qdbus6 nor qdbus): the layout must survive.
+mkdir -p "$TMP/noq/.config"
+cp "$TMP/keep.before" "$TMP/noq/.config/plasma-org.kde.plasma.desktop-appletsrc"
+PATH=/usr/bin:/bin HOME="$TMP/noq" KIAN_DESKTOP_GUARD_DELAY=0 KIAN_DESKTOP_GUARD_SETTLE=0 \
+    KIAN_SKEL_APPLETSRC="$SKEL" KIAN_PLASMOIDS_DIR="$TMP/plasmoids" \
+    bash "$GUARD" >"$TMP/guard-noq.log" 2>&1
+grep -q '^plugin=org\.kde\.panel$' "$TMP/noq/.config/plasma-org.kde.plasma.desktop-appletsrc" \
+    && pass "guard keeps the panel when no wallpaper interface answers" \
+    || fail "guard damaged the layout without a wallpaper interface"
 
 echo "== login verdict =="
 verdict() { bash "$VERDICT" "$1" >"$TMP/v.out" 2>&1; echo $?; }

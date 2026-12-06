@@ -1,0 +1,32 @@
+# Kian Nightscape — Plasma global theme defaults.
+# Applied by System Settings > Global Themes and by kian-apply on first login.
+# Every value here points at something that ships with the ISO: the
+# KianNightscape colour scheme (/usr/share/color-schemes), the built-in
+# `default` Plasma style (Breeze, recoloured from the colour scheme), Breeze
+# Dark icons, Breeze decorations and the Breeze cursor.
+# No [Wallpaper] entry on purpose: the desktop containment in the skel
+# appletsrc already runs the nightscape slideshow, and a Wallpaper key here
+# would replace it with a single still image.
+
+[kdeglobals][KDE]
+widgetStyle=Breeze
+
+[kdeglobals][General]
+ColorScheme=KianNightscape
+AccentColor=155,89,208
+
+[kdeglobals][Icons]
+Theme=breeze-dark
+
+[plasmarc][Theme]
+name=default
+
+[kcminputrc][Mouse]
+cursorTheme=breeze_cursors
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.breeze
+theme=Breeze
+
+[ksplashrc][KSplash]
+Theme=org.kde.breeze.desktop

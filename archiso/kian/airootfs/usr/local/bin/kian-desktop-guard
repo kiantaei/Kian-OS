@@ -22,9 +22,9 @@
 #     shipped Kian layout (which carries plugin=org.kde.panel) is seeded;
 #   * Plasma 6 rewrites the appletsrc on first login and can drop the
 #     wallpaper section (observed on 6.8: panel survives, Image= vanishes) —
-#     the Kian wallpaper is re-applied with Plasma's own
-#     plasma-apply-wallpaperimage, which writes the exact format that Plasma
-#     uses and renders immediately.
+#     the Nightscape slideshow is re-applied through plasmashell's scripting
+#     API, which writes the exact format that Plasma reads back and renders
+#     immediately; plasma-apply-wallpaperimage is the still-image fallback.
 #
 # Every action is logged to the journal (`logger -t kian-desktop-guard`) so
 # the CI login check can see what the guard did and judge the result.
@@ -32,10 +32,13 @@ set -u
 
 sleep "${KIAN_DESKTOP_GUARD_DELAY:-8}"
 
-WALLPAPER=/usr/share/backgrounds/kian/kian-wallpaper.png
 APPLETSRC="${HOME}/.config/plasma-org.kde.plasma.desktop-appletsrc"
 SKEL_APPLETSRC="${KIAN_SKEL_APPLETSRC:-/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc}"
 PLASMOIDS="${KIAN_PLASMOIDS_DIR:-/usr/share/plasma/plasmoids}"
+# Overridable so the self-test can exercise the wallpaper branches outside an
+# ISO, where /usr/share/backgrounds/kian does not exist.
+WALLPAPER="${KIAN_WALLPAPER:-/usr/share/backgrounds/kian/kian-wallpaper.png}"
+SLIDESHOW_DIR="${KIAN_SLIDESHOW_DIR:-/usr/share/backgrounds/kian/slideshow}"
 USER_PLASMOIDS="${HOME}/.local/share/plasma/plasmoids"
 TMPLOG=/tmp/kian-desktop-guard.log
 
@@ -234,10 +237,47 @@ else
     log "post-check: plasmashell is NOT running"
 fi
 
-# 7) Wallpaper: if the config does not reference the Kian wallpaper (Plasma
-#    dropped the key, or the home predates this release), apply it through
-#    plasma-apply-wallpaperimage so the format matches this Plasma exactly.
-if [ -f "$WALLPAPER" ] && command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
+# 7) Wallpaper: the Kian desktop runs the Nightscape slideshow — every image
+#    in the slideshow directory, rotating every 30 minutes. A home that
+#    predates it (one still image, or Plasmashell dropped the key) is switched
+#    through plasmashell's own scripting API, so the keys are written in the
+#    format this Plasma version reads back. plasma-apply-wallpaperimage is the
+#    fallback when no scripting interface answers.
+slideshow_configured() {
+    [ -f "$APPLETSRC" ] || return 1
+    grep -q 'org\.kde\.slideshow' "$APPLETSRC" 2>/dev/null || return 1
+    grep -q "SlidePaths=.*${SLIDESHOW_DIR%/}" "$APPLETSRC" 2>/dev/null || return 1
+}
+
+apply_slideshow() {
+    local js q
+    js='var ds = desktops();
+for (var i = 0; i < ds.length; i++) {
+    ds[i].wallpaperPlugin = "org.kde.slideshow";
+    ds[i].currentConfigGroup = ["Wallpaper", "org.kde.slideshow", "General"];
+    ds[i].writeConfig("SlidePaths", "'"$SLIDESHOW_DIR"'/");
+    ds[i].writeConfig("SlideInterval", 1800);
+}'
+    for q in qdbus6 qdbus; do
+        command -v "$q" >/dev/null 2>&1 || continue
+        if "$q" org.kde.plasmashell /PlasmaShell \
+                org.kde.PlasmaShell.evaluateScript "$js" >/dev/null 2>&1; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+if [ -d "$SLIDESHOW_DIR" ] && [ -n "$(ls -A "$SLIDESHOW_DIR" 2>/dev/null)" ]; then
+    if slideshow_configured; then
+        : # already rotating the Nightscape set
+    elif apply_slideshow; then
+        log "wallpaper: desktop switched to the Kian Nightscape slideshow ($SLIDESHOW_DIR)"
+    elif [ -f "$WALLPAPER" ] && command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
+        log "wallpaper: no scripting interface answered — applying the still nightscape instead"
+        plasma-apply-wallpaperimage "$WALLPAPER" >/dev/null 2>&1 || true
+    fi
+elif [ -f "$WALLPAPER" ] && command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
     if [ -f "$APPLETSRC" ] && grep -q 'kian-wallpaper' "$APPLETSRC"; then
         : # already pointing at the Kian wallpaper
     else

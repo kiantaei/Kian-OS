@@ -121,8 +121,8 @@ echo "EVIDENCE: skel panel AppletOrder line:"
 grep -m1 'AppletOrder' /etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc || echo "  (missing in /etc/skel)"
 echo "EVIDENCE: home panel AppletOrder line:"
 grep -m1 'AppletOrder' /home/kian/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null || echo "  (missing in /home/kian)"
-echo "EVIDENCE: home wallpaper key:"
-grep -m1 'Image=' /home/kian/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null || echo "  (missing)"
+echo "EVIDENCE: home wallpaper keys:"
+grep -m3 -E '^(Image|SlidePaths|SlideInterval|wallpaperplugin)=' /home/kian/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null || echo "  (missing)"
 echo "EVIDENCE: processes: $(ps -e -o comm= | grep -E 'plasmashell|kwin|sddm|Xorg' | sort | tr '\n' ' ')"
 grep -q 'AppletOrder' /home/kian/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null \
     && ok "panel: home appletsrc has the Kian panel (AppletOrder)" || bad "panel: home appletsrc missing the Kian panel"
@@ -137,9 +137,41 @@ pgrep -x plasmashell >/dev/null \
 test -s /usr/share/backgrounds/kian/kian-wallpaper.png \
     && ok "wallpaper: Pixel Nightscape installed (/usr/share/backgrounds/kian)" \
     || bad "wallpaper: kian-wallpaper.png missing"
-grep -q 'kian-wallpaper.png' /home/kian/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null \
-    && ok "wallpaper: home Plasma config points at the Kian wallpaper" \
-    || bad "wallpaper: home appletsrc does not reference the Kian wallpaper"
+n_slides=$(find /usr/share/backgrounds/kian/slideshow -maxdepth 1 -name '*.png' -size +100k 2>/dev/null | wc -l)
+[ "$n_slides" -ge 2 ] \
+    && ok "wallpaper: rotating set installed ($n_slides nightscape images)" \
+    || bad "wallpaper: slideshow set missing or empty (/usr/share/backgrounds/kian/slideshow)"
+grep -q '^wallpaperplugin=org\.kde\.slideshow' /home/kian/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null \
+    && grep -q 'SlidePaths=.*/usr/share/backgrounds/kian/slideshow' /home/kian/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null \
+    && ok "wallpaper: home Plasma config rotates the nightscape slideshow" \
+    || bad "wallpaper: home appletsrc is not running the Kian slideshow"
+
+# --- Kian Nightscape theme: global theme package, colour scheme, panel look ---
+LNF=/usr/share/plasma/look-and-feel/org.kian.nightscape
+if [ -f "$LNF/metadata.json" ] && [ -f "$LNF/contents/defaults" ]; then
+    if grep -q '"Id": *"org.kian.nightscape"' "$LNF/metadata.json" \
+        && grep -q '"KPackageStructure": *"Plasma/LookAndFeel"' "$LNF/metadata.json"; then
+        ok "theme: Kian Nightscape global theme installed (valid KPackage metadata)"
+    else
+        bad "theme: $LNF/metadata.json is not a valid Plasma/LookAndFeel package"
+    fi
+else
+    bad "theme: Kian Nightscape global theme package missing ($LNF)"
+fi
+grep -q '^ColorScheme=KianNightscape' "$LNF/contents/defaults" 2>/dev/null \
+    && ok "theme: global theme applies the KianNightscape colour scheme" \
+    || bad "theme: global theme does not name the KianNightscape colour scheme"
+if [ -s /usr/share/color-schemes/KianNightscape.colors ]; then
+    cmp -s /usr/share/color-schemes/KianNightscape.colors \
+           /etc/skel/.local/share/color-schemes/KianNightscape.colors \
+        && ok "theme: purple colour scheme installed system-wide and in skel (identical)" \
+        || bad "theme: system and skel KianNightscape.colors differ"
+else
+    bad "theme: /usr/share/color-schemes/KianNightscape.colors missing"
+fi
+grep -A3 '^\[PlasmaViews\]\[Panel' /home/kian/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null | grep -q 'floating=1' \
+    && ok "panel: floating, translucent Kian panel appearance applied" \
+    || bad "panel: home appletsrc has no floating panel settings"
 
 # 8. kianinstall — Kian's own archinstall fork, vendored into the ISO
 if [ -x /usr/local/bin/kianinstall ]; then

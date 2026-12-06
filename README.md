@@ -52,9 +52,12 @@ or [the repository layout](#repository-layout) to find project files.
 - Kernel: **Linux** (real `linux` package) + **systemd** + GNU userland
 - Boot loaders: **GRUB** (UEFI) + syslinux/ISOLINUX (legacy BIOS)
 - Desktop: **KDE Plasma**, Kian-branded — the **Pixel Nightscape** pixel-art
-  wallpaper (also the source of the terminal color palette), Breeze Dark
-  theme, bottom panel, Kickoff start menu (opens with the Super key), SDDM
-  login screen
+  wallpaper (also the source of the terminal color palette) as a **rotating
+  set of four graded variants**, one every 30 minutes; the **Kian Nightscape**
+  global theme (purple `KianNightscape` color scheme, Breeze Dark icons,
+  Breeze decorations) in System Settings → Global Themes; a **floating,
+  translucent bottom panel** carrying Kickoff (opens with the Super key),
+  icon tasks, the tray and the clock; SDDM login screen
 - Default user: `kian` / password: `kian` (live medium default — change after
   installing). Root login is **disabled**; privilege escalation is `sudo` only
   (kian is in `wheel`).
@@ -352,7 +355,10 @@ It therefore runs `kian-apply` on the new root right after `pacstrap`, which cop
 
 - `/usr/lib/os-release` (Kian identity) plus the hook that keeps it through
   future `filesystem` upgrades,
-- `/usr/share/kian` and `/usr/share/backgrounds/kian` (start page, wallpaper),
+- `/usr/share/kian`, `/usr/share/backgrounds/kian` (start page, wallpaper and
+  its rotating slideshow set) and the **Kian Nightscape** theme package
+  (`/usr/share/plasma/look-and-feel/org.kian.nightscape`) with its
+  `KianNightscape` color scheme in `/usr/share/color-schemes`,
 - `xenox`, the `neofetch` wrapper, Kian `.desktop` entries and the panel/trust
   helpers, with the XFCE autostart entries,
 - `/etc/skel` defaults, seeded into existing users without overwriting their

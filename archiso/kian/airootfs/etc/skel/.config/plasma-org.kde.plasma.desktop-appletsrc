@@ -1,4 +1,5 @@
-# Kian OS Plasma layout: bottom panel + the Pixel Nightscape wallpaper.
+# Kian OS Plasma layout: floating translucent bottom panel + the Pixel
+# Nightscape wallpaper slideshow (4 graded variants, changes every 30 min).
 # Format: plasma-org.kde.plasma.desktop-appletsrc (stable across Plasma 5/6).
 # The desktop containment (1) carries the wallpaper; the panel (2) carries
 # Kickoff (Start menu), the icon task manager, the system tray and the clock.
@@ -18,11 +19,20 @@ lastScreen=0
 location=0
 plugin=org.kde.plasma.folder
 screen=0
-wallpaperplugin=org.kde.image
+wallpaperplugin=org.kde.slideshow
 
+# Still image, used as the fallback if the slideshow plugin is unavailable.
 [Containments][1][Wallpaper][org.kde.image][General]
 Image=file:///usr/share/backgrounds/kian/kian-wallpaper.png
 SlidePaths=/usr/share/backgrounds/kian/
+
+# Rotating background: every PNG in the slideshow directory, one every
+# 30 minutes (SlideInterval is in seconds). No SlideTransition is set on
+# purpose — the value names differ between Plasma releases, and an unknown
+# one is a hard error in the wallpaper plugin.
+[Containments][1][Wallpaper][org.kde.slideshow][General]
+SlidePaths=/usr/share/backgrounds/kian/slideshow/
+SlideInterval=1800
 
 [Containments][2]
 formfactor=2
@@ -54,3 +64,14 @@ plugin=org.kde.plasma.digitalclock
 
 [Containments][2][General]
 AppletOrder=3;4;5;6
+
+# Panel appearance (read by Plasma's PanelView). `floating=1` lifts the panel
+# off the screen edge; `panelOpacity=2` makes it translucent so the nightscape
+# shows through. These live in this file, not kdeglobals: PanelView reads its
+# config from the appletsrc (ShellCorona::applicationConfig).
+[PlasmaViews][Panel 2]
+floating=1
+panelOpacity=2
+
+[PlasmaViews][Panel 2][Defaults]
+thickness=44

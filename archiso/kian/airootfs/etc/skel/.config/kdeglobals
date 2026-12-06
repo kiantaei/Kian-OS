@@ -4,6 +4,7 @@
 
 [KDE]
 widgetStyle=breeze
+LookAndFeelPackage=org.kian.nightscape
 
 [General]
 ColorScheme=KianNightscape

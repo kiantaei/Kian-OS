@@ -276,6 +276,20 @@ apply_branding() {
     cp -a "$LIVE/usr/share/kian/." "$t/usr/share/kian/" || warn "copying /usr/share/kian failed"
     cp -a "$LIVE/usr/share/backgrounds/kian/." "$t/usr/share/backgrounds/kian/" || warn "copying the wallpaper failed"
 
+    # Kian Nightscape theme: the global theme package and the colour scheme it
+    # names. Without these the desktop keeps Breeze's colours even though the
+    # home layout asks for KianNightscape.
+    if [ -d "$LIVE/usr/share/plasma/look-and-feel/org.kian.nightscape" ]; then
+        mkdir -p "$t/usr/share/plasma/look-and-feel"
+        cp -a "$LIVE/usr/share/plasma/look-and-feel/org.kian.nightscape" \
+              "$t/usr/share/plasma/look-and-feel/" || warn "copying the Kian global theme failed"
+    fi
+    if [ -f "$LIVE/usr/share/color-schemes/KianNightscape.colors" ]; then
+        mkdir -p "$t/usr/share/color-schemes"
+        put "$LIVE/usr/share/color-schemes/KianNightscape.colors" \
+            "$t/usr/share/color-schemes/KianNightscape.colors" 0644
+    fi
+
     say "installing Kian applications and desktop entries"
     mkdir -p "$t/usr/share/applications"
     cp -a "$LIVE"/usr/share/applications/kian-*.desktop "$t/usr/share/applications/" 2>/dev/null || true

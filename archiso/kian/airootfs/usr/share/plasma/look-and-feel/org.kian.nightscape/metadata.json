@@ -1,0 +1,19 @@
+{
+  "KPackageStructure": "Plasma/LookAndFeel",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Kian OS"
+      }
+    ],
+    "Category": "",
+    "Description": "Kian Nightscape: deep-purple Plasma look with the KianNightscape colour scheme, Breeze Dark icons, a floating translucent panel and the rotating Pixel Nightscape wallpaper.",
+    "Description[en_GB]": "Kian Nightscape: deep-purple Plasma look with the KianNightscape colour scheme, Breeze Dark icons, a floating translucent panel and the rotating Pixel Nightscape wallpaper.",
+    "Id": "org.kian.nightscape",
+    "License": "MIT",
+    "Name": "Kian Nightscape",
+    "Name[en_GB]": "Kian Nightscape",
+    "Version": "0.6.0",
+    "X-Plasma-APIVersion": "2"
+  }
+}
