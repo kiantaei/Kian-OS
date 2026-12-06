@@ -1,9 +1,19 @@
 #!/bin/bash
-# Kian OS — installer welcome GUI.
+# Kian OS — installer welcome GUI (CachyOS-style startup menu).
 #
 # OPENS AUTOMATICALLY when the live session starts (autostart:
-# /etc/xdg/autostart/kian-installer-welcome.desktop) and offers the
-# graphical way to install Kian OS (Arch Linux base) to disk:
+# /etc/xdg/autostart/kian-installer-welcome.desktop) as the STARTUP MENU
+# with exactly two buttons — like CachyOS's live-boot chooser:
+#
+#   * "Install System"         — Kian OS's own installer (kian-install:
+#                                asks mirror region + timezone, erases the
+#                                disk, pacstraps the full desktop and applies
+#                                the branding itself) in a terminal window.
+#   * "Go without installer"   — close the menu and keep using the live
+#                                desktop; nothing touches the disk.
+#
+# The Applications-menu entry (Kian OS Installer → kian-install-gui --full)
+# opens the FULL window with three buttons:
 #
 #   * "Install Kian OS"        — the kianinstall fork of archinstall
 #                                (pinned, vendored at /opt/kianinstall)
@@ -11,10 +21,7 @@
 #                                kian-apply -y is run on the mounted
 #                                target AUTOMATICALLY so the installed
 #                                system is Kian OS — never plain Arch.
-#   * "Simple installer"       — Kian OS's own installer (kian-install:
-#                                asks mirror region + timezone, erases
-#                                the disk, pacstraps the full desktop and
-#                                applies the branding itself).
+#   * "Simple installer"       — the same kian-install as above.
 #   * "Try Kian OS"            — just close this window.
 #
 # LIVE SESSION ONLY: on an installed system /run/archiso/bootmnt does not
@@ -38,6 +45,13 @@ LOCK="${XDG_RUNTIME_DIR:-/tmp}/kian-install-gui.lock"
 YAD_ERR=""
 
 say() { printf '\033[1;34m[kian-install-gui]\033[0m %s\n' "$*"; }
+
+# --full: the full three-button window (Applications menu). Default (no
+# arguments, the autostart): the two-button CachyOS-style startup menu.
+FULL_MODE=0
+for _arg in "$@"; do
+    [ "$_arg" = "--full" ] && FULL_MODE=1
+done
 
 cleanup() { [ -n "$YAD_ERR" ] && rm -f "$YAD_ERR" 2>/dev/null; }
 trap cleanup EXIT
@@ -124,23 +138,45 @@ fi
 [ -f "${BANNER}" ] || BANNER=""
 
 # --- the welcome window ------------------------------------------------------
-# Button exit codes (yad): 0 = Install Kian OS, 2 = simple installer,
-# 1 = Try Kian OS / window closed (252 = closed via WM too).
+# Button exit codes (yad): 0 = Install System, 2 = simple installer (full
+# window only), 1 = close / go without installer (252 = closed via WM too).
 YAD_ERR="$(mktemp /tmp/kian-gui.XXXXXX 2>/dev/null || echo /tmp/kian-gui.err)"
 ret=0
-yad --title="Kian OS 0.5.1 — Welcome" \
+if [ "$FULL_MODE" -eq 1 ]; then
+    WINTITLE="Kian OS 0.5.1 — Installer"
+    BUTTONS=(--button="Install Kian OS!go-up:0"
+             --button="Simple installer!applications-system:2"
+             --button="Try Kian OS!window-close:1")
+    TEXT="<span font='11'><b>Welcome to Kian OS 0.5.1 (Nightscape)</b></span>\nA Linux-based desktop operating system on an <b>Arch Linux</b> base.\n\nTry everything live — nothing touches your disk until you install.\nWhen you are ready, install Kian OS to disk and keep <b>every Kian OS\nfile, app and setting</b>: the installer applies the full Kian identity\n(wallpaper, xenox, Kian apps, Plasma layout) on top of Arch."
+else
+    # Startup menu (CachyOS-style): exactly two buttons.
+    WINTITLE="Kian OS 0.5.1 — Welcome"
+    BUTTONS=(--button="Install System!system-software-install:0"
+             --button="Go without installer!window-close:1")
+    TEXT="<span font='11'><b>Welcome to Kian OS 0.5.1 (Nightscape)</b></span>\nA Linux-based desktop operating system on an <b>Arch Linux</b> base.\n\n<b>Install System</b> — install Kian OS to your disk now.\n<b>Go without installer</b> — keep trying Kian OS live; nothing\nis written to your disk unless you click Install System."
+fi
+yad --title="$WINTITLE" \
     --window-icon=kian-os-logo \
     ${BANNER:+--image="${BANNER}" --image-on-top} \
-    --text="<span font='11'><b>Welcome to Kian OS 0.5.1 (Nightscape)</b></span>\nA Linux-based desktop operating system on an <b>Arch Linux</b> base.\n\nTry everything live — nothing touches your disk until you install.\nWhen you are ready, install Kian OS to disk and keep <b>every Kian OS\nfile, app and setting</b>: the installer applies the full Kian identity\n(wallpaper, xenox, Kian apps, Plasma layout) on top of Arch." \
+    --text="$TEXT" \
     --justify=center \
-    --button="Install Kian OS!go-up:0" \
-    --button="Simple installer!applications-system:2" \
-    --button="Try Kian OS!window-close:1" \
+    "${BUTTONS[@]}" \
     --width=560 2>"$YAD_ERR"
 ret=$?
 
 case "$ret" in
-    0)  # --- graphical installer: kianinstall (archinstall fork) ---------
+    0)  # --- Install System -----------------------------------------------
+        if [ "$FULL_MODE" -ne 1 ]; then
+            # Startup menu: Kian OS's own installer (kian-install).
+            say "opening the Kian OS installer (kian-install) ..."
+            konsole -p "tabtitle=Kian OS Installer" -e bash -c '
+                sudo /usr/local/bin/kian-install
+                echo
+                echo "Press Enter to close this window."
+                read -r'
+            exit 0
+        fi
+        # --- full window: graphical installer (kianinstall fork) -----------
         say "opening the kianinstall (archinstall) installer ..."
         konsole -p "tabtitle=Kian OS Installer (archinstall)" -e bash -c '
             sudo /usr/local/bin/kianinstall
