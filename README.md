@@ -18,8 +18,10 @@ installer, or use the advanced archinstall-based option.
 1. Download or [build the ISO](#build-the-iso).
 2. Boot it in VMware, QEMU, VirtualBox, or on a PC. The live desktop logs in as
    `kian` with password `kian`.
-3. Choose **Try Kian OS**, or launch **Kian OS Installer** from the welcome
-   window to install it.
+3. The **startup menu** opens automatically: click **Install System** to
+   install Kian OS, or **Go without installer** to keep exploring the live
+   desktop (the full installer window stays available as *Kian OS Installer*
+   in the menu).
 
 See [the installation guide](#complete-installation-guide) for setup details,
 or [the repository layout](#repository-layout) to find project files.
@@ -79,7 +81,7 @@ installer run as normal Linux applications and services.
 | **Terminal** | **Konsole** with the **KianNightscape** color scheme derived from the Pixel Nightscape wallpaper, JetBrains Mono Nerd Font, subtle translucency with blur, and a themed **starship** prompt (falling back to the classic Kian prompt). |
 | **Users** | Real accounts: `kian` (uid 1000, wheel/sudo) created by `kian-setup.service`; root locked; desktop never runs as root. |
 | **Filesystem** | Real hierarchy: `/`, `/home/kian` with `Desktop/ Documents/ Downloads/ Music/ Pictures/ Videos/`. |
-| **Installer** | A **welcome GUI opens automatically on the live desktop** (`kian-install-gui`, yad): one click launches the installer in a terminal window. **kian-install** (Kian's own installer, no archinstall) asks only **mirror region** + **timezone**, auto-detects the target disk, pacstraps the full desktop, sets up GRUB + the `kian` user, then applies the Kian branding. For menu control, **kianinstall** — Kian's own archinstall fork ([github.com/kiantaei/kianinstall](https://github.com/kiantaei/kianinstall), vendored at `/opt/kianinstall`) — and the GUI **auto-runs `kian-apply`** after it, so an installed system is always full Kian OS, never plain Arch. |
+| **Installer** | A **CachyOS-style startup menu opens automatically on the live desktop** (`kian-install-gui`, yad) with exactly two buttons — **Install System** and **Go without installer**: one click launches the installer in a terminal window. **kian-install** (Kian's own installer, no archinstall) asks only **mirror region** + **timezone**, auto-detects the target disk, pacstraps the full desktop, sets up GRUB + the `kian` user, then applies the Kian branding. For menu control, the *Kian OS Installer* entry opens the full window with **kianinstall** — Kian's own archinstall fork ([github.com/kiantaei/kianinstall](https://github.com/kiantaei/kianinstall), vendored at `/opt/kianinstall`) — and the GUI **auto-runs `kian-apply`** after it, so an installed system is always full Kian OS, never plain Arch. |
 
 ## Boot menu (GRUB/syslinux)
 
@@ -144,8 +146,8 @@ persistent live session).
 
 ### 3. Install — pick one path
 
-**A. Simple installer (recommended).** The welcome window opens by itself; click
-*Simple installer*, or open a terminal and run:
+**A. Simple installer (recommended).** The startup menu opens by itself; click
+*Install System*, or open a terminal and run:
 
 ```bash
 sudo kian-install
@@ -158,7 +160,8 @@ installs GRUB, creates the `kian` user (password `kian`) and applies the Kian
 branding. Override the disk with `sudo kian-install --disk /dev/sdX`. The log is
 `/tmp/kian-install.log`.
 
-**B. Full control (archinstall fork).** Welcome window → *Install Kian OS*, or:
+**B. Full control (archinstall fork).** Applications menu → **Kian OS Installer**
+(*Install Kian OS*), or:
 
 ```bash
 sudo kianinstall
@@ -266,13 +269,16 @@ steps; see [`docs/verification.md`](docs/verification.md). Quick manual pass:
 
 1. Attach `kian-os-0.5.1-x86_64.iso` to a VM (BIOS or UEFI firmware both work)
    and boot it — GRUB (UEFI) or the syslinux menu (BIOS) appears.
-2. The live session auto-logs-in as `kian` into the Kian-branded XFCE desktop
-   (log out to see the LightDM greeter).
+2. The live session auto-logs-in as `kian` into the Kian-branded Plasma desktop
+   (log out to see the SDDM greeter).
 3. Use the taskbar/start menu, open **Kian Terminal** and try `pacman -Syu`,
    `gcc`, `python3`, `neofetch`, `sudo pacman -S tree`.
 4. **Installing Kian OS** — when the live desktop starts, the
-   **installer welcome window opens automatically** (`kian-install-gui`,
-   also in the menu as *Kian OS Installer*) with three buttons:
+   **startup menu opens automatically** (`kian-install-gui`,
+   also in the menu as *Kian OS Installer*) — by default with exactly two
+   buttons (CachyOS-style): **Install System** (runs `sudo kian-install`) and
+   **Go without installer** (closes the menu, live session continues). The
+   *Kian OS Installer* menu entry opens the full window with three buttons:
    * **Install Kian OS** — opens the kianinstall fork of archinstall
      ([github.com/kiantaei/kianinstall](https://github.com/kiantaei/kianinstall),
      pinned commit, vendored at `/opt/kianinstall`) in a terminal window for

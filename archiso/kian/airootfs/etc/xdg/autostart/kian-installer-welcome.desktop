@@ -1,8 +1,8 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Kian OS Installer Welcome
-Comment=Opens the Kian OS installer window on the live desktop (Arch base, GUI install)
+Name=Kian OS Startup Menu
+Comment=Opens the Kian OS startup menu on the live desktop: Install System or go without the installer
 Exec=/usr/local/bin/kian-install-gui
 TryExec=/usr/local/bin/kian-install-gui
 Icon=kian-os-logo
