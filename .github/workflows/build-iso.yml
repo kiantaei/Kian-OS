@@ -62,7 +62,7 @@ jobs:
           APPLETSRC=archiso/kian/airootfs/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc
           grep -q '^plugin=org\.kde\.panel$' "$APPLETSRC" \
             || { echo "ERROR: $APPLETSRC has no 'plugin=org.kde.panel' panel containment"; exit 1; }
-          if grep -q 'private\.panel' "$APPLETSRC"; then
+          if grep -qE '^plugin=org\.kde\.plasma\.private\.panel' "$APPLETSRC"; then
             echo "ERROR: $APPLETSRC still uses the invalid containment id org.kde.plasma.private.panel"; exit 1
           fi
           echo "Plasma layout: panel containment id is valid"
