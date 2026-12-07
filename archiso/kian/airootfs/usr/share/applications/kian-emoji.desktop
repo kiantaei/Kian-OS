@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Kian Emoji Picker
+GenericName=Emoji Picker
+Comment=Search and copy iOS-style emojis into any app (KDE Character Selector)
+Exec=kcharselect
+TryExec=kcharselect
+Icon=face-smile
+Terminal=false
+Categories=Utility;System;
+Keywords=emoji;emojis;smiley;emoticon;unicode;charmap;

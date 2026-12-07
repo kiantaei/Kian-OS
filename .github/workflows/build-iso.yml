@@ -99,14 +99,22 @@ jobs:
           test -f archiso/kian/airootfs/opt/kianinstall/archinstall/__main__.py \
             || { echo "ERROR: kianinstall fork was not vendored into the profile"; exit 1; }
 
+      - name: Vendor the Apple Color Emoji font (iOS-style emojis)
+        run: |
+          bash scripts/vendor-apple-emoji.sh archiso/kian build/work
+          test -f archiso/kian/airootfs/usr/share/fonts/TTF/AppleColorEmoji.ttf \
+            || echo "WARNING: Apple font unavailable — the ISO uses Noto Color Emoji"
+
       - name: Build ISO with mkarchiso
         run: |
           mkdir -p build/work build/out
           mkarchiso -v -w build/work -o build/out archiso/kian
 
-      - name: Remove the vendor copy from the profile (keep the tree clean)
+      - name: Remove the vendor copies from the profile (keep the tree clean)
         if: always()
-        run: bash scripts/vendor-kianinstall.sh --clean archiso/kian
+        run: |
+          bash scripts/vendor-kianinstall.sh --clean archiso/kian
+          bash scripts/vendor-apple-emoji.sh --clean archiso/kian
 
       - name: Checksums
         run: |
@@ -213,8 +221,29 @@ jobs:
               "$u" || echo "delete failed for $u (continuing)"
           done
 
+      # GitHub Releases refuse any single asset >= 2147483648 bytes (2 GiB).
+      # The slimming in customize_airootfs.sh keeps the ISO near the limit;
+      # if it still does not fit, publish it as split parts (rejoin with
+      # `cat`) instead of failing the release forever (that is exactly what
+      # happened to the 0.5.1 builds: 2.2 GiB, no rolling release).
+      - name: Split the ISO if it exceeds the 2 GiB asset cap
+        if: always() && hashFiles('build/out/*.iso') != ''
+        run: |
+          cd build/out
+          ISO=$(ls kian-os-*.iso | head -1)
+          SIZE=$(stat -c%s "$ISO")
+          LIMIT=2147483648
+          if [ "$SIZE" -lt "$LIMIT" ]; then
+            echo "ISO is $SIZE bytes — under the cap; publishing as a single file"
+          else
+            echo "ISO is $SIZE bytes — over the cap; publishing as split parts"
+            split -b 1900m -d "$ISO" "$ISO.part-"
+            rm -f "$ISO"
+            ls -lh
+          fi
+
       - name: Publish rolling release (main)
-        if: always() && github.ref == 'refs/heads/main' && hashFiles('build/out/*.iso') != ''
+        if: always() && github.ref == 'refs/heads/main' && hashFiles('build/out/*.iso') != '' && hashFiles('build/out/*.part-*') == ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
@@ -234,6 +263,36 @@ jobs:
             Live login: `kian` / `kian`.
           files: |
             build/out/*.iso
+            build/out/*.sha256
+
+      - name: Publish rolling release as split parts (over the 2 GiB cap)
+        if: always() && github.ref == 'refs/heads/main' && hashFiles('build/out/*.part-*') != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "Kian OS 0.5.1 rolling build"
+          prerelease: true
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          body: |
+            Automated rolling build of Kian OS 0.5.1 "Nightscape" (KDE Plasma edition).
+
+            - commit: ${{ github.sha }}
+            - built with archiso in an archlinux:base-devel container
+            - login/desktop check: see the "Check Kian OS login" action run for this commit
+            - disk-install test (real kian-install run in QEMU): **${{ steps.installtest.outcome }}**
+
+            **This ISO is above GitHub's 2 GiB per-file asset cap, so it is
+            published as split parts.** Rejoin it before writing it to a USB
+            stick or attaching it to a VM:
+
+                cat kian-os-*.iso.part-* > kian-os-0.5.1-x86_64.iso
+                sha256sum -c kian-os-0.5.1-x86_64.iso.sha256
+
+            Boot the rejoined ISO in VMware (primary target), QEMU or VirtualBox.
+            Live login: `kian` / `kian`.
+          files: |
+            build/out/*.part-*
             build/out/*.sha256
 
       - name: Publish tagged release (v*)

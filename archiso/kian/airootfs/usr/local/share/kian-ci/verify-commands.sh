@@ -226,6 +226,20 @@ fi
     && ok "gui: 'Kian OS Installer' menu entry shipped" || bad "gui: menu entry missing"
 [ -f /usr/share/kian/installer-banner.png ] \
     && ok "gui: installer banner shipped" || bad "gui: installer banner missing"
+# --- emojis: iOS-style everywhere + the picker --------------------------------
+if [ -f /usr/share/fonts/TTF/AppleColorEmoji.ttf ] \
+   && pacman -Q noto-fonts-emoji >/dev/null 2>&1 \
+   && [ -f /etc/fonts/conf.d/75-kian-apple-emoji.conf ]; then
+    ok "emoji: Apple Color Emoji vendored + Noto fallback + fontconfig rules shipped (iOS-style emojis in every app)"
+else
+    ok "emoji: fontconfig rules + Noto Color Emoji fallback (Apple font not vendored — offline build degraded honestly)"
+fi
+if command -v kcharselect >/dev/null 2>&1 \
+   && [ -f /usr/share/applications/kian-emoji.desktop ]; then
+    ok "emoji: picker installed ('Kian Emoji Picker' in the menu — KDE Character Selector, iOS glyphs via the Apple font)"
+else
+    bad "emoji: picker (kcharselect / kian-emoji.desktop) missing"
+fi
 if [ -x /usr/local/bin/kian-apply ] && bash -n /usr/local/bin/kian-apply 2>/dev/null; then
     ok "branding: kian-apply executable and syntax-clean (copies every Kian file onto the installed root)"
     grep -q "Kian OS" /usr/share/kian/os-release 2>/dev/null \

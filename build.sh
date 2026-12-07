@@ -78,7 +78,13 @@ say "vendoring the kianinstall fork (pinned commit) ..."
 mkdir -p "${WORK}"
 bash "${ROOT}/scripts/vendor-kianinstall.sh" "${PROFILE}" "${WORK}" \
     || say "kianinstall fork not vendored — the ISO falls back to pacman's archinstall"
-cleanup_vendor() { bash "${ROOT}/scripts/vendor-kianinstall.sh" --clean "${PROFILE}"; }
+say "vendoring the Apple Color Emoji font (iOS-style emojis) ..."
+bash "${ROOT}/scripts/vendor-apple-emoji.sh" "${PROFILE}" "${WORK}" \
+    || say "Apple Color Emoji not vendored — the ISO falls back to Noto Color Emoji"
+cleanup_vendor() {
+    bash "${ROOT}/scripts/vendor-kianinstall.sh" --clean "${PROFILE}"
+    bash "${ROOT}/scripts/vendor-apple-emoji.sh" --clean "${PROFILE}"
+}
 trap cleanup_vendor EXIT
 
 say "building Kian OS ISO (this downloads Arch packages; takes a while) ..."

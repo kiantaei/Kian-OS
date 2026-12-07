@@ -73,6 +73,13 @@ hicolor-icon-theme
 ttf-liberation
 ttf-dejavu
 noto-fonts
+# Emojis: iOS-style everywhere. The Apple Color Emoji font is vendored into
+# the ISO at build time (scripts/vendor-apple-emoji.sh, not in pacman repos);
+# Noto's color font is the offline fallback, and kcharselect is the emoji
+# picker behind the Kian Emoji Picker menu entry (plasma-emojier no longer
+# exists in the 2026 Arch repos).
+noto-fonts-emoji
+kcharselect
 # Terminal look: Nerd Font for the Kian Konsole profile (glyphs in the
 # prompt) + the starship prompt themed in the Nightscape palette.
 ttf-jetbrains-mono-nerd

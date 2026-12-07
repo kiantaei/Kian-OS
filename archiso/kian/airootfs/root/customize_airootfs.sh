@@ -16,7 +16,24 @@ if [ -d /usr/lib/firmware ]; then
     rm -rf /usr/lib/firmware
 fi
 
-# 2) Purple Kian SDDM greeter: the Plasma 6 breeze theme's background is a
+# 2) More live-root slimming for the same 2 GiB cap: man pages, package
+#    docs, localized KDE help and non-English locales are dead weight on a
+#    live medium (the installed system installs everything normally via
+#    kian-install's pacstrap, which is not affected by any of this).
+echo "[kian-customize] stripping man pages, docs, localized help and non-English locales from the live root"
+rm -rf /usr/share/man/* /usr/share/doc/* /usr/share/gtk-doc \
+       /usr/share/help/* /usr/share/qt6/translations/* 2>/dev/null || true
+if [ -d /usr/share/locale ]; then
+    find /usr/share/locale -mindepth 1 -maxdepth 1 -type d ! -name 'en*' \
+        -exec rm -rf {} + 2>/dev/null || true
+fi
+if [ -d /usr/lib/chromium/locales ]; then
+    find /usr/lib/chromium/locales -name '*.pak' ! -name 'en-US.pak' \
+        ! -name '*.pak.info' -delete 2>/dev/null || true
+    echo "[kian-customize] Chromium: non-English locale packs removed"
+fi
+
+# 3) Purple Kian SDDM greeter: the Plasma 6 breeze theme's background is a
 #    package-owned file, so it is patched here (after pacstrap) instead of
 #    being overlaid (which pacstrap would overwrite).
 SDDM_CONF=/usr/share/sddm/themes/breeze/theme.conf

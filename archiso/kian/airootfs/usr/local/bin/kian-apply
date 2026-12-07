@@ -170,7 +170,7 @@ KIAN_DESKTOP_PKGS=(
     konsole dolphin breeze breeze-icons sddm sddm-kcm
     xdg-desktop-portal-kde kdegraphics-thumbnailers plasma-systemmonitor systemsettings
     xdg-user-dirs xdg-utils
-    ttf-liberation ttf-dejavu noto-fonts ttf-jetbrains-mono-nerd starship
+    ttf-liberation ttf-dejavu noto-fonts noto-fonts-emoji kcharselect ttf-jetbrains-mono-nerd starship
     chromium mousepad galculator
     networkmanager network-manager-applet
     git python nano bash-completion htop tree man-db fastfetch
@@ -275,6 +275,22 @@ apply_branding() {
     mkdir -p "$t/usr/share/kian" "$t/usr/share/backgrounds/kian"
     cp -a "$LIVE/usr/share/kian/." "$t/usr/share/kian/" || warn "copying /usr/share/kian failed"
     cp -a "$LIVE/usr/share/backgrounds/kian/." "$t/usr/share/backgrounds/kian/" || warn "copying the wallpaper failed"
+
+    say "carrying the iOS-style emoji font and its fontconfig onto the target"
+    # The Apple Color Emoji font is not in any pacman repository — it is
+    # vendored into the live system at ISO build time. Installed systems get
+    # it from here; if it is missing, noto-fonts-emoji (installed above) is
+    # the fallback for the same fontconfig rules.
+    mkdir -p "$t/usr/share/fonts/TTF" "$t/etc/fonts/conf.d"
+    if [ -f "$LIVE/usr/share/fonts/TTF/AppleColorEmoji.ttf" ]; then
+        put "$LIVE/usr/share/fonts/TTF/AppleColorEmoji.ttf" \
+            "$t/usr/share/fonts/TTF/AppleColorEmoji.ttf" 0644 \
+            || warn "copying AppleColorEmoji.ttf failed (Noto Color Emoji stays the fallback)"
+    else
+        warn "Apple Color Emoji not present in the live system — using Noto Color Emoji"
+    fi
+    put "$LIVE/etc/fonts/conf.d/75-kian-apple-emoji.conf" \
+        "$t/etc/fonts/conf.d/75-kian-apple-emoji.conf" 0644
 
     # Kian Nightscape theme: the global theme package and the colour scheme it
     # names. Without these the desktop keeps Breeze's colours even though the
