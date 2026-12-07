@@ -348,6 +348,10 @@ apply_branding() {
         && update-desktop-database -q "$t/usr/share/applications" 2>/dev/null || true
     put "$LIVE/usr/bin/xenox" "$t/usr/bin/xenox" 0755
     put "$LIVE/usr/bin/neofetch" "$t/usr/bin/neofetch" 0755
+    # Branded fastfetch for root on installed systems (user kian gets the same
+    # config through /etc/skel below; the Nightscape logo ships in
+    # /usr/share/kian, which is copied further down).
+    put "$LIVE/root/.config/fastfetch/config.jsonc" "$t/root/.config/fastfetch/config.jsonc" 0644
     put "$LIVE/usr/local/bin/kian-desktop-guard" "$t/usr/local/bin/kian-desktop-guard" 0755
     put "$LIVE/usr/local/bin/kian-trust-desktop" "$t/usr/local/bin/kian-trust-desktop" 0755
     put "$LIVE/usr/local/bin/proton-exe" "$t/usr/local/bin/proton-exe" 0755

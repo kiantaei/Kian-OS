@@ -76,7 +76,7 @@ installer run as normal Linux applications and services.
 | **Compiler** | Real **GCC/G++** (`base-devel`): compiles and runs C/C++ out of the box. |
 | **Python** | Real **CPython 3**. |
 | **Tools** | Real **git, make, nano, htop, tree, man**. |
-| **neofetch** | `neofetch` was **removed from the Arch repositories** (upstream unmaintained). Kian OS ships **fastfetch** and keeps the familiar `neofetch` command working as a wrapper (`/usr/bin/neofetch`). |
+| **neofetch** | `neofetch` was **removed from the Arch repositories** (upstream unmaintained). Kian OS ships **fastfetch** with its own branded config (`/etc/skel/.config/fastfetch/config.jsonc`) and a **Kian Nightscape purple ANSI logo** (`/usr/share/kian/fastfetch-logo.ans`), keeping the familiar `neofetch` command working as a wrapper (`/usr/bin/neofetch`). |
 | **Xenox Browser** | Real browser on the **Chromium engine** with a Kian profile (own user-data dir, branded start page, default web handler). The legacy C++ Xenox UI could not render real web pages and was archived honestly — see `archive/legacy-standalone/README.md`. |
 | **Desktop** | Real **KDE Plasma**: bottom panel with real window buttons (click = focus/minimize), Kickoff start menu with search and pinned Kian favorites (opens with the **Super key**), system tray, digital clock with calendar flyout, KWin compositing with blur. Smooth, battle-tested and native. |
 | **Icons** | Real **SVG icons** (custom Kian set in `/usr/share/icons/hicolor/scalable/apps/`) + the **Breeze Dark** icon theme. **No emoji icons anywhere.** |
